@@ -8,6 +8,16 @@
 
 **Live Application:** [https://maintain-xpert-v-3-0.vercel.app/](https://maintain-xpert-v-3-0.vercel.app/)
 
+## Demo Login Credentials
+
+> **Note:** These accounts are for local testing and demo purposes only. Do not use these credentials in production.
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Admin** | `admin@gmail.com` | `admin123` |
+| **Technician** | `technician@gmail.com` | `technician@123` |
+| **Manager** | `manager@gmail.com` | `manager123` |
+
 ---
 
 ## Problem Statement (SH10)
