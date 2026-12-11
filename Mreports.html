@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports </title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="common.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#1e40af',
+                        accent: '#3b82f6',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        success: '#10b981'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .sidebar.collapsed {
+            width: 80px;
+            overflow: hidden;
+        }
+        .sidebar.collapsed .sidebar-text,
+        .sidebar.collapsed .logo-text,
+        .sidebar.collapsed .user-name,
+        .sidebar.collapsed .user-role,
+        .sidebar.collapsed .menu-title,
+        .sidebar.collapsed .notification-badge {
+            display: none !important;
+        }
+        .main-content {
+            transition: all 0.3s ease;
+            margin-left: 256px;
+        }
+        
+        /* Dark theme styles */
+        .dark {
+            color-scheme: dark;
+        }
+        .dark body {
+            background-color: #1f2937;
+            color: #f3f4f6;
+        }
+        .dark .bg-white {
+            background-color: #111827;
+        }
+        .dark .bg-gray-50 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-100 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-200 {
+            background-color: #374151;
+        }
+        .dark .text-gray-500 {
+            color: #9ca3af;
+        }
+        .dark .text-gray-600 {
+            color: #d1d5db;
+        }
+        .dark .text-gray-700 {
+            color: #e5e7eb;
+        }
+        .dark .text-gray-800 {
+            color: #f3f4f6;
+        }
+        .dark .border-gray-200 {
+            border-color: #374151;
+        }
+        .dark .border-gray-300 {
+            border-color: #4b5563;
+        }
+        .dark .hover\:bg-gray-100:hover {
+            background-color: #374151;
+        }
+        .dark .shadow {
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+        }
+        .dark .shadow-sm {
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+        .sidebar.collapsed ~ .main-content {
+            margin-left: 80px;
+        }
+        @media (max-width: 768px) {
+            .sidebar.collapsed ~ .main-content {
+                margin-left: 0;
+            }
+        }
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                z-index: 1000;
+                height: 100vh;
+            }
+            .sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0 !important;
+            }
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <div class="sidebar bg-white w-64 border-r border-gray-200 flex flex-col">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <div class="flex items-center">
+                    <i class="fas fa-cogs text-primary text-xl"></i>
+                    <h1 class="text-xl font-bold text-primary ml-2 sidebar-text logo-text">MaintainXpert</h1>
+                </div>
+                <button class="text-gray-500 hover:text-gray-700 sidebar-toggle hidden md:block">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto">
+                <nav class="p-4">
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2 menu-title">Main Menu</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="manager.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tachometer-alt mr-3"></i>
+                                    <span class="sidebar-text">Dashboard</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msupervisors.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-users-cog mr-3"></i>
+                                    <span class="sidebar-text">Supervisors</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mmaintanence.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tools mr-3"></i>
+                                    <span class="sidebar-text">Maintenance</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mnotifications.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg relative">
+                                    <i class="fas fa-bell mr-3"></i>
+                                    <span class="sidebar-text">Notifications</span>
+                                    <span class="notification-badge">8</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mreports.html" class="flex items-center p-2 text-primary bg-blue-50 rounded-lg">
+                                    <i class="fas fa-chart-bar mr-3"></i>
+                                    <span class="sidebar-text">Reports</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2 menu-title">Management</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="Mworkorders.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-clipboard-list mr-3"></i>
+                                    <span class="sidebar-text">Work Orders</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#inventory" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-boxes mr-3"></i>
+                                    <span class="sidebar-text">Inventory</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#analytics" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-line mr-3"></i>
+                                    <span class="sidebar-text">Analytics</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2 menu-title">Administration</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="#users" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-users mr-3"></i>
+                                    <span class="sidebar-text">User Management</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msettings.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-cog mr-3"></i>
+                                    <span class="sidebar-text">Settings</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center justify-between w-full">
+                    <!-- Profile + Name -->
+                    <div class="flex items-center space-x-2">
+                        <img src="dinesh.jpeg" alt="User" class="w-8 h-8 rounded-full">
+                        <div class="leading-tight">
+                            <p class="text-sm font-medium user-name">Dinesh Kumar</p>
+                            <p class="text-xs text-gray-500 user-role">Manager</p>
+                        </div>
+                    </div>
+                    <!-- Logout Icon -->
+                    <button onclick="logout()" title="Logout" class="sidebar-text">
+                        <i class="fas fa-sign-out-alt text-gray-500 hover:text-red-600 text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 overflow-auto main-content">
+            <!-- Header -->
+            <header class="bg-white text-black shadow-md flex justify-between items-center border-b border-gray-200">
+                <button class="text-black md:hidden ml-4" id="mobileSidebarToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+                    <div class="flex items-center space-x-4">
+                        <i class="fas fa-chart-bar text-2xl text-black"></i>
+                        <h1 class="text-2xl font-bold text-black">Advanced Reports Dashboard</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <button id="exportButton" class="bg-primary hover:bg-secondary text-white px-4 py-2 rounded-lg flex items-center" onclick="exportDashboard()">
+                            <i class="fas fa-download mr-2"></i> Export
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="flex-grow container mx-auto px-4 py-6">
+
+                <!-- Advanced Reports Dashboard -->
+                <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">Advanced Reports Dashboard</h2>
+                    
+                    <!-- Dashboard Filters -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Time Period</label>
+                            <select id="timePeriodFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent">
+                                <option value="last30days">Last 30 Days</option>
+                                <option value="last3months">Last 3 Months</option>
+                                <option value="last6months">Last 6 Months</option>
+                                <option value="lastyear">Last Year</option>
+                                <option value="custom">Custom Range</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                            <select id="departmentFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent">
+                                <option value="all">All Departments</option>
+                                <option value="production">Production</option>
+                                <option value="assembly">Assembly</option>
+                                <option value="packaging">Packaging</option>
+                                <option value="quality">Quality Control</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Machine Type</label>
+                            <select id="machineTypeFilter" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-accent">
+                                <option value="all">All Types</option>
+                                <option value="cnc">CNC Machines</option>
+                                <option value="3dprinter">3D Printers</option>
+                                <option value="laser">Laser Cutters</option>
+                                <option value="assembly">Assembly Lines</option>
+                                <option value="packaging">Packaging Machines</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Charts Section -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                        <!-- Monthly Maintenance Cost Chart -->
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h3 class="text-md font-semibold text-gray-700 mb-4">Monthly Maintenance Cost</h3>
+                            <div class="h-64">
+                                <canvas id="maintenanceCostChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Technician Productivity Chart -->
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h3 class="text-md font-semibold text-gray-700 mb-4">Technician Productivity</h3>
+                            <div class="h-64">
+                                <canvas id="technicianProductivityChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Failure Trends Chart -->
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h3 class="text-md font-semibold text-gray-700 mb-4">Failure Trends</h3>
+                            <div class="h-64">
+                                <canvas id="failureTrendsChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Maintenance Efficiency Chart -->
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <h3 class="text-md font-semibold text-gray-700 mb-4">Maintenance Efficiency</h3>
+                            <div class="h-64">
+                                <canvas id="maintenanceEfficiencyChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Export Options -->
+                    <div class="flex flex-wrap gap-4 justify-end">
+                        <button id="exportPdfBtn" class="bg-danger hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center" onclick="exportAsPDF()">
+                            <i class="fas fa-file-pdf mr-2"></i> Export as PDF
+                        </button>
+                        <button id="exportExcelBtn" class="bg-success hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center" onclick="exportAsExcel()">
+                            <i class="fas fa-file-excel mr-2"></i> Export as Excel
+                        </button>
+                        <button id="printReportBtn" class="bg-primary hover:bg-secondary text-white px-4 py-2 rounded-lg flex items-center" onclick="printReport()">
+                            <i class="fas fa-print mr-2"></i> Print Report
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Additional Reports Section -->
+                <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">Maintenance Cost Analysis</h2>
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine Type</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Maintenance Count</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Parts Cost</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Labor Cost</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Cost</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <!-- Row 1 -->
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">Production</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">CNC Machines</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">12</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$4,250</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$2,800</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">$7,050</td>
+                                </tr>
+                                <!-- Row 2 -->
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">Assembly</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Assembly Lines</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">8</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$3,120</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$1,950</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">$5,070</td>
+                                </tr>
+                                <!-- Row 3 -->
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">Packaging</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Packaging Machines</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">5</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$1,850</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$1,200</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">$3,050</td>
+                                </tr>
+                                <!-- Row 4 -->
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">Quality Control</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Testing Equipment</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">3</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$2,100</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$900</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">$3,000</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // Initialize sidebar toggle functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            // Sidebar toggle functionality
+            const sidebarToggle = document.querySelector('.sidebar-toggle');
+            const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
+            const sidebar = document.querySelector('.sidebar');
+            
+            if (sidebarToggle) {
+                sidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                    const icon = sidebarToggle.querySelector('i');
+                    if (sidebar.classList.contains('collapsed')) {
+                        icon.classList.remove('fa-chevron-left');
+                        icon.classList.add('fa-chevron-right');
+                    } else {
+                        icon.classList.remove('fa-chevron-right');
+                        icon.classList.add('fa-chevron-left');
+                    }
+                });
+            }
+            
+            if (mobileSidebarToggle) {
+                mobileSidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                });
+            }
+            
+            // Initialize charts
+            initializeCharts();
+            
+            // Add event listeners for filters
+            document.getElementById('timePeriodFilter').addEventListener('change', updateCharts);
+            document.getElementById('departmentFilter').addEventListener('change', updateCharts);
+            document.getElementById('machineTypeFilter').addEventListener('change', updateCharts);
+        });
+        
+        function logout() {
+            window.location.href = 'index.html';
+        }
+        
+        function initializeCharts() {
+            // Monthly Maintenance Cost Chart
+            const maintenanceCostCtx = document.getElementById('maintenanceCostChart').getContext('2d');
+            const maintenanceCostChart = new Chart(maintenanceCostCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                    datasets: [{
+                        label: 'Maintenance Cost ($)',
+                        data: [4200, 3800, 5100, 4500, 6200, 5800, 4900, 5300, 6100, 5700, 4800, 5200],
+                        backgroundColor: 'rgba(59, 130, 246, 0.7)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Cost ($)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Month'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Technician Productivity Chart
+            const technicianProductivityCtx = document.getElementById('technicianProductivityChart').getContext('2d');
+            const technicianProductivityChart = new Chart(technicianProductivityCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['John D.', 'Sarah M.', 'Robert K.', 'Emily L.', 'Michael P.'],
+                    datasets: [{
+                        label: 'Tasks Completed',
+                        data: [42, 38, 35, 29, 25],
+                        backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Tasks Completed'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Failure Trends Chart
+            const failureTrendsCtx = document.getElementById('failureTrendsChart').getContext('2d');
+            const failureTrendsChart = new Chart(failureTrendsCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                    datasets: [
+                        {
+                            label: 'Mechanical Failures',
+                            data: [5, 7, 4, 6, 3, 5, 4, 2, 3, 4, 5, 3],
+                            borderColor: 'rgba(239, 68, 68, 1)',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Electrical Failures',
+                            data: [3, 4, 5, 3, 4, 2, 3, 4, 2, 3, 2, 4],
+                            borderColor: 'rgba(245, 158, 11, 1)',
+                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'Software Failures',
+                            data: [1, 2, 1, 3, 2, 1, 2, 1, 0, 1, 2, 1],
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Failures'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Month'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Maintenance Efficiency Chart
+            const maintenanceEfficiencyCtx = document.getElementById('maintenanceEfficiencyChart').getContext('2d');
+            const maintenanceEfficiencyChart = new Chart(maintenanceEfficiencyCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Preventive', 'Corrective', 'Predictive'],
+                    datasets: [{
+                        data: [65, 25, 10],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.7)',
+                            'rgba(239, 68, 68, 0.7)',
+                            'rgba(59, 130, 246, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(16, 185, 129, 1)',
+                            'rgba(239, 68, 68, 1)',
+                            'rgba(59, 130, 246, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.raw + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function updateCharts() {
+            const timePeriod = document.getElementById('timePeriodFilter').value;
+            const department = document.getElementById('departmentFilter').value;
+            const machineType = document.getElementById('machineTypeFilter').value;
+            
+            // Sample data for different time periods
+            let costData, failureData, technicianData;
+            
+            // Update data based on time period
+            switch(timePeriod) {
+                case 'last30days':
+                    costData = [1200, 1500, 1800, 1400, 1600, 1300, 1100, 1700, 1900, 1500, 1400, 1600];
+                    break;
+                case 'last3months':
+                    costData = [3600, 4200, 3900, 4500, 4100, 3800, 4300, 4700, 4200, 3900, 4100, 4400];
+                    break;
+                case 'last6months':
+                    costData = [4200, 3800, 5100, 4500, 6200, 5800, 4900, 5300, 6100, 5700, 4800, 5200];
+                    break;
+                case 'lastyear':
+                    costData = [5200, 4800, 6100, 5500, 7200, 6800, 5900, 6300, 7100, 6700, 5800, 6200];
+                    break;
+                default:
+                    costData = [4200, 3800, 5100, 4500, 6200, 5800, 4900, 5300, 6100, 5700, 4800, 5200];
+            }
+            
+            // Update data based on department
+            if (department !== 'all') {
+                // Simulate department-specific data
+                costData = costData.map(value => value * (department === 'production' ? 1.2 : 
+                                                         department === 'assembly' ? 0.9 : 
+                                                         department === 'packaging' ? 0.7 : 0.8));
+            }
+            
+            // Update data based on machine type
+            if (machineType !== 'all') {
+                // Simulate machine type-specific data
+                costData = costData.map(value => value * (machineType === 'cnc' ? 1.3 : 
+                                                         machineType === '3dprinter' ? 0.8 : 
+                                                         machineType === 'laser' ? 1.1 : 
+                                                         machineType === 'assembly' ? 0.9 : 0.7));
+            }
+            
+            // Update the maintenance cost chart
+            const maintenanceCostChart = Chart.getChart('maintenanceCostChart');
+            maintenanceCostChart.data.datasets[0].data = costData;
+            maintenanceCostChart.update();
+            
+            // Update other charts based on filters
+            // This is a simplified example - in a real application, you would update all charts
+            // with data specific to the selected filters
+            
+            console.log(`Filters changed: Time Period = ${timePeriod}, Department = ${department}, Machine Type = ${machineType}`);
+        }
+        
+        // Export functions
+        function exportDashboard() {
+            const dashboardData = {
+                timePeriod: document.getElementById('timePeriodFilter').value,
+                department: document.getElementById('departmentFilter').value,
+                machineType: document.getElementById('machineTypeFilter').value,
+                charts: {
+                    maintenanceCost: Chart.getChart('maintenanceCostChart').data,
+                    technicianProductivity: Chart.getChart('technicianProductivityChart').data,
+                    failureTrends: Chart.getChart('failureTrendsChart').data,
+                    maintenanceEfficiency: Chart.getChart('maintenanceEfficiencyChart').data
+                }
+            };
+            
+            // Convert to JSON and create a downloadable file
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dashboardData, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "dashboard_export.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+        
+        function exportAsPDF() {
+            // In a real application, you would use a library like jsPDF to generate a PDF
+            // For this example, we'll create a simple text file with the chart data
+            const dashboardData = generateExportData();
+            
+            // Create a text representation of the data
+            let textContent = "ADVANCED REPORTS DASHBOARD\n";
+            textContent += "==============================\n\n";
+            textContent += `Time Period: ${dashboardData.timePeriod}\n`;
+            textContent += `Department: ${dashboardData.department}\n`;
+            textContent += `Machine Type: ${dashboardData.machineType}\n\n`;
+            textContent += "Monthly Maintenance Cost:\n";
+            
+            // Add chart data
+            const costChart = Chart.getChart('maintenanceCostChart');
+            const months = costChart.data.labels;
+            const costs = costChart.data.datasets[0].data;
+            
+            for (let i = 0; i < months.length; i++) {
+                textContent += `${months[i]}: $${costs[i]}\n`;
+            }
+            
+            // Create a downloadable file
+            const dataStr = "data:text/plain;charset=utf-8," + encodeURIComponent(textContent);
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "maintenance_report.pdf");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+        
+        function exportAsExcel() {
+            // In a real application, you would use a library like SheetJS to generate an Excel file
+            // For this example, we'll create a CSV file with the chart data
+            const dashboardData = generateExportData();
+            
+            // Create CSV content
+            let csvContent = "Month,Maintenance Cost\n";
+            
+            const costChart = Chart.getChart('maintenanceCostChart');
+            const months = costChart.data.labels;
+            const costs = costChart.data.datasets[0].data;
+            
+            for (let i = 0; i < months.length; i++) {
+                csvContent += `${months[i]},${costs[i]}\n`;
+            }
+            
+            // Create a downloadable file
+            const dataStr = "data:text/csv;charset=utf-8," + encodeURIComponent(csvContent);
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "maintenance_cost.csv");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+        
+        function printReport() {
+            // Create a printable version of the dashboard
+            const originalContent = document.body.innerHTML;
+            
+            // Create a simplified version for printing
+            let printContent = `
+                <h1 style="text-align: center; margin-bottom: 20px;">Advanced Reports Dashboard</h1>
+                <div style="margin-bottom: 20px;">
+                    <p><strong>Time Period:</strong> ${document.getElementById('timePeriodFilter').options[document.getElementById('timePeriodFilter').selectedIndex].text}</p>
+                    <p><strong>Department:</strong> ${document.getElementById('departmentFilter').options[document.getElementById('departmentFilter').selectedIndex].text}</p>
+                    <p><strong>Machine Type:</strong> ${document.getElementById('machineTypeFilter').options[document.getElementById('machineTypeFilter').selectedIndex].text}</p>
+                </div>
+            `;
+            
+            // Print the page
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                    <head>
+                        <title>Advanced Reports Dashboard</title>
+                        <style>
+                            body { font-family: Arial, sans-serif; padding: 20px; }
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                            th { background-color: #f2f2f2; }
+                        </style>
+                    </head>
+                    <body>
+                        ${printContent}
+                        <div style="page-break-before: always;">
+                            <h2>Maintenance Cost Analysis</h2>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Department</th>
+                                        <th>Machine Type</th>
+                                        <th>Maintenance Count</th>
+                                        <th>Parts Cost</th>
+                                        <th>Labor Cost</th>
+                                        <th>Total Cost</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Production</td>
+                                        <td>CNC Machines</td>
+                                        <td>12</td>
+                                        <td>$4,250</td>
+                                        <td>$2,800</td>
+                                        <td>$7,050</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Assembly</td>
+                                        <td>Assembly Lines</td>
+                                        <td>8</td>
+                                        <td>$3,120</td>
+                                        <td>$1,950</td>
+                                        <td>$5,070</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Packaging</td>
+                                        <td>Packaging Machines</td>
+                                        <td>5</td>
+                                        <td>$1,850</td>
+                                        <td>$1,200</td>
+                                        <td>$3,050</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Quality Control</td>
+                                        <td>Testing Equipment</td>
+                                        <td>3</td>
+                                        <td>$2,100</td>
+                                        <td>$900</td>
+                                        <td>$3,000</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+            printWindow.close();
+        }
+        
+        function generateExportData() {
+            return {
+                timePeriod: document.getElementById('timePeriodFilter').options[document.getElementById('timePeriodFilter').selectedIndex].text,
+                department: document.getElementById('departmentFilter').options[document.getElementById('departmentFilter').selectedIndex].text,
+                machineType: document.getElementById('machineTypeFilter').options[document.getElementById('machineTypeFilter').selectedIndex].text
+            };
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Task Monitoring - Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="common.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#1e40af',
+                        accent: '#3b82f6',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        success: '#10b981',
+                        dark: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .sidebar.collapsed {
+            width: 80px;
+            overflow: hidden;
+        }
+        .sidebar.collapsed .sidebar-text,
+        .sidebar.collapsed .logo-text,
+        .sidebar.collapsed .user-name,
+        .sidebar.collapsed .user-role,
+        .sidebar.collapsed .menu-title,
+        .sidebar.collapsed .notification-badge {
+            display: none !important;
+        }
+        .main-content {
+            transition: all 0.3s ease;
+            margin-left: 256px;
+        }
+        
+        /* Dark theme styles */
+        .dark {
+            color-scheme: dark;
+        }
+        .dark body {
+            background-color: #1f2937;
+            color: #f3f4f6;
+        }
+        .dark .bg-white {
+            background-color: #111827;
+        }
+        .dark .bg-gray-50 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-100 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-200 {
+            background-color: #374151;
+        }
+        .dark .text-gray-500 {
+            color: #9ca3af;
+        }
+        .dark .text-gray-600 {
+            color: #d1d5db;
+        }
+        .dark .text-gray-700 {
+            color: #e5e7eb;
+        }
+        .dark .text-gray-800 {
+            color: #f3f4f6;
+        }
+        .dark .border-gray-200 {
+            border-color: #374151;
+        }
+        .dark .border-gray-300 {
+            border-color: #4b5563;
+        }
+        .dark .hover\:bg-gray-100:hover {
+            background-color: #374151;
+        }
+        .dark .shadow {
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+        }
+        .dark .shadow-sm {
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+        .sidebar.collapsed ~ .main-content {
+            margin-left: 80px;
+        }
+        @media (max-width: 768px) {
+            .sidebar.collapsed ~ .main-content {
+                margin-left: 0;
+            }
+        }
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            background-color: #e5e7eb;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        .technician-card {
+            transition: all 0.3s ease;
+        }
+        .technician-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .sidebar {
+            transition: all 0.3s ease;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                z-index: 1000;
+                height: 100vh;
+            }
+            .sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0 !important;
+            }
+        }
+        .task-status {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .status-completed {
+            background-color: #10b981;
+        }
+        .status-in-progress {
+            background-color: #3b82f6;
+        }
+        .status-pending {
+            background-color: #f59e0b;
+        }
+        .status-overdue {
+            background-color: #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <div class="sidebar bg-white w-64 border-r border-gray-200 flex flex-col">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <div class="flex items-center">
+                    <i class="fas fa-cogs text-primary text-xl"></i>
+                    <h1 class="text-xl font-bold text-primary ml-2 sidebar-text logo-text">MaintainXpert</h1>
+                </div>
+                <button class="text-gray-500 hover:text-gray-700 sidebar-toggle hidden md:block" id="sidebarToggle">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto">
+                <nav class="p-4">
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Main Menu</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="manager.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tachometer-alt mr-3"></i>
+                                    <span class="sidebar-text">Dashboard</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msupervisiors.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-user-tie mr-3"></i>
+                                    <span class="sidebar-text">Supervisors</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mmaintanence.html" class="flex items-center p-2 text-primary bg-blue-50 rounded-lg">
+                                    <i class="fas fa-tools mr-3"></i>
+                                    <span class="sidebar-text">Maintenance</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#notifications" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg relative">
+                                    <i class="fas fa-bell mr-3"></i>
+                                    <span class="sidebar-text">Notifications</span>
+                                    <span class="notification-badge">5</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#reports" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-bar mr-3"></i>
+                                    <span class="sidebar-text">Reports</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Management</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="Mworkorders.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-clipboard-list mr-3"></i>
+                                    <span class="sidebar-text">Work Orders</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#inventory" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-boxes mr-3"></i>
+                                    <span class="sidebar-text">Inventory</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#analytics" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-line mr-3"></i>
+                                    <span class="sidebar-text">Analytics</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Administration</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="#users" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-users-cog mr-3"></i>
+                                    <span class="sidebar-text">User Management</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msettings.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-cog mr-3"></i>
+                                    <span class="sidebar-text">Settings</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center justify-between w-full">
+                    <!-- Profile Info -->
+                    <div class="flex items-center space-x-2 cursor-pointer" onclick="window.location.href='Msettings.html'">
+                        <img src="pop.jpeg" alt="User" class="w-8 h-8 rounded-full">
+                        <div class="leading-tight">
+                            <p class="text-sm font-medium user-name">Pruthvi Chevuri</p>
+                            <p class="text-xs text-gray-500 user-role">Maintenance Manager</p>
+                        </div>
+                    </div>
+                    <!-- Logout Icon -->
+                    <button onclick="logout()" title="Logout" class="sidebar-text">
+                        <i class="fas fa-sign-out-alt text-gray-500 hover:text-red-600 text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 overflow-auto main-content">
+            <!-- Header -->
+            <header class="bg-white shadow-sm p-4 flex justify-between items-center">
+                <button class="text-gray-600 md:hidden" id="mobileSidebarToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h2 class="text-lg font-semibold text-gray-800">Maintenance</h2>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <button class="text-gray-600 hover:text-gray-800" id="notificationButton">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge">5</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center cursor-pointer" onclick="window.location.href='Msettings.html'">
+                        <img src="pop.jpeg" alt="User" class="w-8 h-8 rounded-full mr-2">
+                        <span class="hidden md:inline">Pruthvi Chevuri</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Content -->
+            <main class="p-4">
+                <!-- Overview Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-blue-100 text-primary mr-4">
+                                <i class="fas fa-tasks"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Total Tasks</p>
+                                <p class="text-2xl font-bold">172</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-green-100 text-success mr-4">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Completed Tasks</p>
+                                <p class="text-2xl font-bold">142</p>
+                                <p class="text-xs text-gray-500 mt-1">+12% this week</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-yellow-100 text-warning mr-4">
+                                <i class="fas fa-spinner"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">In Progress</p>
+                                <p class="text-2xl font-bold">24</p>
+                                <p class="text-xs text-gray-500 mt-1">-5% this week</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-red-100 text-danger mr-4">
+                                <i class="fas fa-clock"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Overdue Tasks</p>
+                                <p class="text-2xl font-bold">6</p>
+                                <p class="text-xs text-gray-500 mt-1">High Priority</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Task Completion Rate Graph -->
+                <div class="bg-white p-4 rounded-lg shadow mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">Task Completion Rate</h3>
+                        <div class="flex space-x-2">
+                            <button class="text-xs px-3 py-1 bg-blue-50 text-primary rounded-full">Weekly</button>
+                            <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full">Monthly</button>
+                            <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full">Quarterly</button>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="taskCompletionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Technician Performance -->
+                <div class="bg-white p-4 rounded-lg shadow mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">Technician Performance</h3>
+                        <button class="text-primary text-sm font-medium cursor-pointer hover:underline" onclick="viewAllTechnicians()">View All</button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Technician Card 1 -->
+                        <div class="technician-card bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+                            <div class="flex items-center mb-3">
+                                <img src="sanjay.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Rahul Kumar</p>
+                                    <p class="text-xs text-gray-500">Senior Technician</p>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <p class="text-sm text-gray-600 mb-1">Completion Rate</p>
+                                <div class="progress-bar">
+                                    <div class="progress-fill bg-success" style="width: 92%"></div>
+                                </div>
+                                <p class="text-xs text-right text-gray-500 mt-1">92%</p>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <div>
+                                    <p class="text-gray-600">Tasks</p>
+                                    <p class="font-medium">23/25</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Efficiency</p>
+                                    <p class="font-medium text-success">95%</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Rating</p>
+                                    <p class="font-medium text-success">4.8</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex justify-between">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Rahul Kumar')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Rahul Kumar')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Technician Card 2 -->
+                        <div class="technician-card bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+                            <div class="flex items-center mb-3">
+                                <img src="kk.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Priya Singh</p>
+                                    <p class="text-xs text-gray-500">Maintenance Technician</p>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <p class="text-sm text-gray-600 mb-1">Completion Rate</p>
+                                <div class="progress-bar">
+                                    <div class="progress-fill bg-success" style="width: 88%"></div>
+                                </div>
+                                <p class="text-xs text-right text-gray-500 mt-1">88%</p>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <div>
+                                    <p class="text-gray-600">Tasks</p>
+                                    <p class="font-medium">22/25</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Efficiency</p>
+                                    <p class="font-medium text-success">90%</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Rating</p>
+                                    <p class="font-medium text-success">4.5</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex justify-between">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Priya Singh')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Priya Singh')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Technician Card 3 -->
+                        <div class="technician-card bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+                            <div class="flex items-center mb-3">
+                                <img src="sai.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Vikram Patel</p>
+                                    <p class="text-xs text-gray-500">Junior Technician</p>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <p class="text-sm text-gray-600 mb-1">Completion Rate</p>
+                                <div class="progress-bar">
+                                    <div class="progress-fill bg-warning" style="width: 68%"></div>
+                                </div>
+                                <p class="text-xs text-right text-gray-500 mt-1">68%</p>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <div>
+                                    <p class="text-gray-600">Tasks</p>
+                                    <p class="font-medium">15/22</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Efficiency</p>
+                                    <p class="font-medium text-warning">75%</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Rating</p>
+                                    <p class="font-medium text-warning">3.8</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex justify-between">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Vikram Patel')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Vikram Patel')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <!-- Technician Card 4 -->
+                        <div class="technician-card bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+                            <div class="flex items-center mb-3">
+                                <img src="dinesh.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Ananya Reddy</p>
+                                    <p class="text-xs text-gray-500">Maintenance Technician</p>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <p class="text-sm text-gray-600 mb-1">Completion Rate</p>
+                                <div class="progress-bar">
+                                    <div class="progress-fill bg-danger" style="width: 55%"></div>
+                                </div>
+                                <p class="text-xs text-right text-gray-500 mt-1">55%</p>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <div>
+                                    <p class="text-gray-600">Tasks</p>
+                                    <p class="font-medium">11/20</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Efficiency</p>
+                                    <p class="font-medium text-danger">60%</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600">Rating</p>
+                                    <p class="font-medium text-danger">3.2</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex justify-between">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Ananya Reddy')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Ananya Reddy')">Send Reminder</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Task Status and Management -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <!-- Task Status by Type -->
+                    <div class="bg-white p-4 rounded-lg shadow">
+                        <h3 class="text-lg font-semibold mb-4">Task Status by Type</h3>
+                        <div class="chart-container">
+                            <canvas id="taskTypeChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Overdue Tasks -->
+                    <div class="bg-white p-4 rounded-lg shadow">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">Overdue Tasks</h3>
+                            <button class="text-xs px-3 py-1 bg-red-50 text-danger rounded-full">Critical</button>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="border-l-4 border-danger p-3 bg-red-50 rounded-r-lg">
+                                <div class="flex justify-between">
+                                    <p class="font-medium">Hydraulic Press Repair</p>
+                                    <p class="text-xs text-danger">3 days overdue</p>
+                                </div>
+                                <p class="text-sm text-gray-600 mt-1">Assigned to: Vikram Patel</p>
+                                <div class="flex justify-between mt-2">
+                                    <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="reassignTask('Task-1245', 'Hydraulic Press Repair')">Reassign</button>
+                                    <button class="text-xs px-2 py-1 bg-red-100 text-danger rounded hover:bg-red-200" onclick="escalateTask('Task-1245')">Escalate</button>
+                                </div>
+                            </div>
+                            <div class="border-l-4 border-danger p-3 bg-red-50 rounded-r-lg">
+                                <div class="flex justify-between">
+                                    <p class="font-medium">CNC Machine Calibration</p>
+                                    <p class="text-xs text-danger">2 days overdue</p>
+                                </div>
+                                <p class="text-sm text-gray-600 mt-1">Assigned to: Ananya Reddy</p>
+                                <div class="flex justify-between mt-2">
+                                    <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="reassignTask('Task-1238', 'CNC Machine Calibration')">Reassign</button>
+                                    <button class="text-xs px-2 py-1 bg-red-100 text-danger rounded hover:bg-red-200" onclick="escalateTask('Task-1238')">Escalate</button>
+                                </div>
+                            </div>
+                            <div class="border-l-4 border-warning p-3 bg-yellow-50 rounded-r-lg">
+                                <div class="flex justify-between">
+                                    <p class="font-medium">Conveyor Belt Replacement</p>
+                                    <p class="text-xs text-warning">1 day overdue</p>
+                                </div>
+                                <p class="text-sm text-gray-600 mt-1">Assigned to: Vikram Patel</p>
+                                <div class="flex justify-between mt-2">
+                                    <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="reassignTask('Task-1242', 'Conveyor Belt Replacement')">Reassign</button>
+                                    <button class="text-xs px-2 py-1 bg-red-100 text-danger rounded hover:bg-red-200" onclick="escalateTask('Task-1242')">Escalate</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Task Management -->
+                    <div class="bg-white p-4 rounded-lg shadow">
+                        <h3 class="text-lg font-semibold mb-4">Task Management</h3>
+                        <div class="space-y-4">
+                            <div class="p-3 border border-gray-200 rounded-lg">
+                                <h4 class="font-medium mb-2">Bulk Actions</h4>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button class="text-sm px-3 py-2 bg-blue-50 text-primary rounded hover:bg-blue-100 flex items-center justify-center">
+                                        <i class="fas fa-paper-plane mr-2"></i> Send Reminders
+                                    </button>
+                                    <button class="text-sm px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 flex items-center justify-center">
+                                        <i class="fas fa-exchange-alt mr-2"></i> Reassign Tasks
+                                    </button>
+                                    <button class="text-sm px-3 py-2 bg-green-50 text-success rounded hover:bg-green-100 flex items-center justify-center">
+                                        <i class="fas fa-check-double mr-2"></i> Mark Completed
+                                    </button>
+                                    <button class="text-sm px-3 py-2 bg-yellow-50 text-warning rounded hover:bg-yellow-100 flex items-center justify-center">
+                                        <i class="fas fa-exclamation-triangle mr-2"></i> Flag Priority
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="p-3 border border-gray-200 rounded-lg">
+                                <h4 class="font-medium mb-2">Quick Actions</h4>
+                                <div class="space-y-2">
+                                    <button class="w-full text-sm px-3 py-2 bg-primary text-white rounded hover:bg-secondary flex items-center justify-center">
+                                        <i class="fas fa-plus mr-2"></i> Create New Task
+                                    </button>
+                                    <button class="w-full text-sm px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 flex items-center justify-center">
+                                        <i class="fas fa-file-export mr-2"></i> Export Task Report
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Task Updates -->
+                <div class="bg-white p-4 rounded-lg shadow">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">Recent Task Updates</h3>
+                        <button class="text-primary text-sm font-medium cursor-pointer hover:underline">View All</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Task</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Technician</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Updated</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">Hydraulic System Maintenance</div>
+                                        <div class="text-xs text-gray-500">Task-1250</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <img class="h-8 w-8 rounded-full mr-2" src="sanjay.jpeg" alt="">
+                                            <div class="text-sm font-medium text-gray-900">Rahul Kumar</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                            <span class="task-status status-completed"></span> Completed
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">10 minutes ago</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <button class="text-primary hover:text-secondary">View</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">Electrical Panel Inspection</div>
+                                        <div class="text-xs text-gray-500">Task-1249</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <img class="h-8 w-8 rounded-full mr-2" src="kk.jpeg" alt="">
+                                            <div class="text-sm font-medium text-gray-900">Priya Singh</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                                            <span class="task-status status-in-progress"></span> In Progress
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">1 hour ago</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <button class="text-primary hover:text-secondary">View</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">Conveyor Belt Replacement</div>
+                                        <div class="text-xs text-gray-500">Task-1242</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <img class="h-8 w-8 rounded-full mr-2" src="sai.jpeg" alt="">
+                                            <div class="text-sm font-medium text-gray-900">Vikram Patel</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                            <span class="task-status status-overdue"></span> Overdue
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">2 hours ago</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <button class="text-primary hover:text-secondary">View</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">Air Compressor Maintenance</div>
+                                        <div class="text-xs text-gray-500">Task-1248</div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center">
+                                            <img class="h-8 w-8 rounded-full mr-2" src="dinesh.jpeg" alt="">
+                                            <div class="text-sm font-medium text-gray-900">Ananya Reddy</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                                            <span class="task-status status-pending"></span> Pending
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Yesterday</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <button class="text-primary hover:text-secondary">View</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- JavaScript for Charts and Functionality -->
+    <script>
+        // Sidebar Toggle Functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const sidebarToggle = document.getElementById('sidebarToggle');
+            const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
+            const sidebar = document.querySelector('.sidebar');
+            
+            if (sidebarToggle) {
+                sidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                    if (sidebar.classList.contains('collapsed')) {
+                        sidebarToggle.innerHTML = '<i class="fas fa-chevron-right"></i>';
+                    } else {
+                        sidebarToggle.innerHTML = '<i class="fas fa-chevron-left"></i>';
+                    }
+                });
+            }
+            
+            if (mobileSidebarToggle) {
+                mobileSidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                });
+            }
+            
+            // Initialize Charts
+            initializeCharts();
+            
+            // Add click events for overview stat cards
+            setupOverviewCards();
+            
+            // Add click events for task completion rate period buttons
+            setupTaskCompletionPeriodButtons();
+            
+            // Add click events for task management buttons
+            setupTaskManagementButtons();
+            
+            // Add click events for Recent Task Updates view buttons
+            setupRecentTaskButtons();
+        });
+        
+        // Setup Overview Cards click events
+        function setupOverviewCards() {
+            const overviewCards = document.querySelectorAll('.grid.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4.gap-4.mb-6 > div');
+            
+            overviewCards.forEach((card, index) => {
+                card.addEventListener('click', function() {
+                    let title, content;
+                    
+                    switch(index) {
+                        case 0: // Total Tasks
+                            title = "Total Tasks Breakdown";
+                            content = `
+                                <div class="space-y-3">
+                                    <div class="flex justify-between">
+                                        <span>Preventive Maintenance</span>
+                                        <span>78 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Corrective Maintenance</span>
+                                        <span>45 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Condition Monitoring</span>
+                                        <span>32 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Safety Inspections</span>
+                                        <span>17 tasks</span>
+                                    </div>
+                                </div>
+                            `;
+                            break;
+                        case 1: // Completed Tasks
+                            title = "Completed Tasks Details";
+                            content = `
+                                <div class="space-y-3">
+                                    <div class="flex justify-between">
+                                        <span>Completed Today</span>
+                                        <span>8 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Completed This Week</span>
+                                        <span>35 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Completed This Month</span>
+                                        <span>142 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between font-medium text-success">
+                                        <span>Completion Rate</span>
+                                        <span>82.5%</span>
+                                    </div>
+                                </div>
+                            `;
+                            break;
+                        case 2: // In Progress
+                            title = "In Progress Tasks";
+                            content = `
+                                <div class="space-y-3">
+                                    <div class="flex justify-between">
+                                        <span>Started Today</span>
+                                        <span>5 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Due Today</span>
+                                        <span>7 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Due This Week</span>
+                                        <span>12 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between font-medium text-primary">
+                                        <span>Average Completion</span>
+                                        <span>65%</span>
+                                    </div>
+                                </div>
+                            `;
+                            break;
+                        case 3: // Overdue Tasks
+                            title = "Overdue Tasks Alert";
+                            content = `
+                                <div class="space-y-3">
+                                    <div class="flex justify-between text-danger">
+                                        <span>Critical Priority</span>
+                                        <span>2 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between text-warning">
+                                        <span>High Priority</span>
+                                        <span>3 tasks</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Medium Priority</span>
+                                        <span>1 task</span>
+                                    </div>
+                                    <div class="flex justify-between font-medium">
+                                        <span>Average Overdue Time</span>
+                                        <span>2.3 days</span>
+                                    </div>
+                                </div>
+                            `;
+                            break;
+                    }
+                    
+                    showModal(title, content);
+                });
+            });
+        }
+        
+        // Global variable to store chart instances
+        let taskCompletionChart;
+        let taskTypeChart;
+        
+        function initializeCharts() {
+            // Task Completion Rate Chart - Weekly data (default)
+            const taskCompletionCtx = document.getElementById('taskCompletionChart').getContext('2d');
+            taskCompletionChart = new Chart(taskCompletionCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                    datasets: [{
+                        label: 'Completion Rate',
+                        data: [75, 82, 78, 85],
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.raw + '% completion rate';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Setup Task Completion Period Buttons
+            setupTaskCompletionPeriodButtons();
+        
+            
+            // Task Type Chart
+            const taskTypeCtx = document.getElementById('taskTypeChart').getContext('2d');
+            taskTypeChart = new Chart(taskTypeCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completed', 'In Progress', 'Pending', 'Overdue'],
+                    datasets: [{
+                        data: [142, 24, 18, 6],
+                        backgroundColor: [
+                            '#10b981', // success
+                            '#3b82f6', // primary
+                            '#f59e0b', // warning
+                            '#ef4444'  // danger
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+        
+        // Setup Task Completion Period Buttons
+        function setupTaskCompletionPeriodButtons() {
+            const periodButtons = document.querySelectorAll('.bg-white.p-4.rounded-lg.shadow.mb-6 .flex.space-x-2 button');
+            
+            // Data for different time periods
+            const chartData = {
+                weekly: {
+                    labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                    data: [75, 82, 78, 85]
+                },
+                monthly: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    data: [68, 72, 75, 80, 79, 83]
+                },
+                quarterly: {
+                    labels: ['Q1', 'Q2', 'Q3', 'Q4'],
+                    data: [70, 78, 82, 88]
+                }
+            };
+            
+            // Add click event to each period button
+            periodButtons.forEach((button, index) => {
+                button.addEventListener('click', function() {
+                    // Reset all buttons to inactive style
+                    periodButtons.forEach(btn => {
+                        btn.classList.remove('bg-blue-50', 'text-primary');
+                        btn.classList.add('bg-gray-100', 'text-gray-600');
+                    });
+                    
+                    // Set clicked button to active style
+                    button.classList.remove('bg-gray-100', 'text-gray-600');
+                    button.classList.add('bg-blue-50', 'text-primary');
+                    
+                    // Update chart data based on selected period
+                    let period;
+                    switch(index) {
+                        case 0: period = 'weekly'; break;
+                        case 1: period = 'monthly'; break;
+                        case 2: period = 'quarterly'; break;
+                    }
+                    
+                    // Update chart with new data
+                    taskCompletionChart.data.labels = chartData[period].labels;
+                    taskCompletionChart.data.datasets[0].data = chartData[period].data;
+                    taskCompletionChart.update();
+                });
+            });
+        }
+        
+        // Setup Task Management Buttons
+        function setupTaskManagementButtons() {
+            // Bulk Actions buttons
+            const bulkActionButtons = document.querySelectorAll('.p-3.border.border-gray-200.rounded-lg:first-of-type button');
+            bulkActionButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const action = button.textContent.trim();
+                    showModal('Bulk Action', `<p>You selected the bulk action: <strong>${action}</strong></p><p>This would allow you to perform this action on multiple selected tasks at once.</p>`);
+                });
+            });
+            
+            // Quick Actions buttons
+            const quickActionButtons = document.querySelectorAll('.p-3.border.border-gray-200.rounded-lg:last-of-type button');
+            quickActionButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const action = button.textContent.trim();
+                    if (action.includes('Create New Task')) {
+                        showModal('Create New Task', `
+                            <form class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Task Title</label>
+                                    <input type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Description</label>
+                                    <textarea class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary"></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Assign To</label>
+                                    <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                        <option>Rahul Kumar</option>
+                                        <option>Priya Singh</option>
+                                        <option>Vikram Patel</option>
+                                        <option>Ananya Reddy</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Due Date</label>
+                                    <input type="date" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Priority</label>
+                                    <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                        <option>Low</option>
+                                        <option>Medium</option>
+                                        <option>High</option>
+                                        <option>Critical</option>
+                                    </select>
+                                </div>
+                                <button type="button" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">Create Task</button>
+                            </form>
+                        `);
+                    } else if (action.includes('Export Task Report')) {
+                        showModal('Export Task Report', `
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Report Format</label>
+                                    <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                        <option>PDF</option>
+                                        <option>Excel</option>
+                                        <option>CSV</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Date Range</label>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input type="date" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                        <input type="date" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Include</label>
+                                    <div class="mt-2 space-y-2">
+                                        <div class="flex items-center">
+                                            <input type="checkbox" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded" checked>
+                                            <label class="ml-2 block text-sm text-gray-700">Task Details</label>
+                                        </div>
+                                        <div class="flex items-center">
+                                            <input type="checkbox" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded" checked>
+                                            <label class="ml-2 block text-sm text-gray-700">Technician Performance</label>
+                                        </div>
+                                        <div class="flex items-center">
+                                            <input type="checkbox" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded">
+                                            <label class="ml-2 block text-sm text-gray-700">Cost Analysis</label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">Generate Report</button>
+                            </div>
+                        `);
+                    }
+                });
+            });
+        }
+        
+        // Setup Recent Task Buttons
+        function setupRecentTaskButtons() {
+            // View All button
+            const viewAllButton = document.querySelector('.bg-white.p-4.rounded-lg.shadow:last-of-type .flex.justify-between.items-center button');
+            if (viewAllButton) {
+                viewAllButton.addEventListener('click', function() {
+                    showModal('All Task Updates', `
+                        <div class="max-h-96 overflow-y-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Task</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Technician</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Updated</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200">
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm font-medium">Hydraulic System Maintenance</div>
+                                            <div class="text-xs text-gray-500">Task-1250</div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Rahul Kumar</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Completed</span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">10 minutes ago</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm font-medium">Electrical Panel Inspection</div>
+                                            <div class="text-xs text-gray-500">Task-1249</div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Priya Singh</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">In Progress</span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">1 hour ago</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm font-medium">Conveyor Belt Replacement</div>
+                                            <div class="text-xs text-gray-500">Task-1242</div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Vikram Patel</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Overdue</span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">2 hours ago</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm font-medium">Air Compressor Maintenance</div>
+                                            <div class="text-xs text-gray-500">Task-1248</div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Ananya Reddy</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Pending</span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Yesterday</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm font-medium">Cooling System Check</div>
+                                            <div class="text-xs text-gray-500">Task-1247</div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Rahul Kumar</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Completed</span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Yesterday</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm font-medium">Motor Replacement</div>
+                                            <div class="text-xs text-gray-500">Task-1246</div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">Priya Singh</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Completed</span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">2 days ago</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    `);
+                });
+            }
+            
+            // Individual task view buttons
+            const taskViewButtons = document.querySelectorAll('.bg-white.p-4.rounded-lg.shadow:last-of-type table button');
+            taskViewButtons.forEach((button, index) => {
+                button.addEventListener('click', function() {
+                    // Get task info from the row
+                    const row = button.closest('tr');
+                    const taskName = row.querySelector('td:first-child .text-sm.font-medium').textContent;
+                    const taskId = row.querySelector('td:first-child .text-xs.text-gray-500').textContent;
+                    const technician = row.querySelector('td:nth-child(2) .text-sm.font-medium').textContent;
+                    const status = row.querySelector('td:nth-child(3) span').textContent.trim();
+                    
+                    showModal(`Task Details: ${taskName}`, `
+                        <div class="space-y-4">
+                            <div>
+                                <h3 class="text-lg font-medium">${taskName}</h3>
+                                <p class="text-sm text-gray-500">${taskId}</p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-sm font-medium">Assigned To</p>
+                                    <p>${technician}</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium">Status</p>
+                                    <p>${status}</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium">Created</p>
+                                    <p>2023-06-15</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium">Due Date</p>
+                                    <p>2023-06-20</p>
+                                </div>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium">Description</p>
+                                <p class="text-sm">Perform routine maintenance on the ${taskName.toLowerCase()} as per the maintenance schedule. Check for wear and tear, lubricate moving parts, and replace any worn components.</p>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium">Recent Updates</p>
+                                <div class="space-y-2 mt-2">
+                                    <div class="text-sm">
+                                        <p class="font-medium">${technician} - 10 minutes ago</p>
+                                        <p>Completed the maintenance task. All systems functioning normally.</p>
+                                    </div>
+                                    <div class="text-sm">
+                                        <p class="font-medium">${technician} - 1 hour ago</p>
+                                        <p>Started working on the task. Initial inspection complete.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button class="flex-1 py-2 px-4 bg-primary text-white rounded hover:bg-secondary">Update Status</button>
+                                <button class="flex-1 py-2 px-4 bg-gray-100 text-gray-700 rounded hover:bg-gray-200">Reassign</button>
+                            </div>
+                        </div>
+                    `);
+                });
+            });
+        }
+        
+        // Function to view technician details
+        function viewTechnicianDetails(technicianName) {
+            showModal(`${technicianName}'s Performance Details`, `
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-sm font-medium">Total Tasks Assigned</p>
+                            <p class="text-xl font-bold">25</p>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium">Tasks Completed</p>
+                            <p class="text-xl font-bold">23</p>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium">On-time Completion</p>
+                            <p class="text-xl font-bold">92%</p>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium">Average Time per Task</p>
+                            <p class="text-xl font-bold">3.2 hours</p>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium">Recent Tasks</p>
+                        <div class="mt-2 space-y-2">
+                            <div class="p-2 bg-gray-50 rounded">
+                                <div class="flex justify-between">
+                                    <p class="font-medium">Hydraulic System Maintenance</p>
+                                    <span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">Completed</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Completed 10 minutes ago</p>
+                            </div>
+                            <div class="p-2 bg-gray-50 rounded">
+                                <div class="flex justify-between">
+                                    <p class="font-medium">Motor Replacement</p>
+                                    <span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">Completed</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Completed 2 days ago</p>
+                            </div>
+                            <div class="p-2 bg-gray-50 rounded">
+                                <div class="flex justify-between">
+                                    <p class="font-medium">Cooling System Check</p>
+                                    <span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">Completed</span>
+                                </div>
+                                <p class="text-xs text-gray-500">Completed 3 days ago</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium">Skills & Certifications</p>
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            <span class="text-xs px-2 py-1 bg-blue-50 text-primary rounded">Hydraulic Systems</span>
+                            <span class="text-xs px-2 py-1 bg-blue-50 text-primary rounded">Electrical</span>
+                            <span class="text-xs px-2 py-1 bg-blue-50 text-primary rounded">Mechanical</span>
+                            <span class="text-xs px-2 py-1 bg-blue-50 text-primary rounded">Preventive Maintenance</span>
+                            <span class="text-xs px-2 py-1 bg-blue-50 text-primary rounded">Safety Certified</span>
+                        </div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="flex-1 py-2 px-4 bg-primary text-white rounded hover:bg-secondary">Assign New Task</button>
+                        <button class="flex-1 py-2 px-4 bg-gray-100 text-gray-700 rounded hover:bg-gray-200">View Full History</button>
+                    </div>
+                </div>
+            `);
+        }
+        
+        // Function to send reminder to technician
+        function sendReminder(technicianName) {
+            showModal('Send Reminder', `
+                <div class="space-y-4">
+                    <p>Send a reminder to <strong>${technicianName}</strong></p>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Reminder Type</label>
+                        <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            <option>Task Completion</option>
+                            <option>Status Update</option>
+                            <option>Upcoming Deadline</option>
+                            <option>Performance Review</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Message</label>
+                        <textarea class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary" rows="3">Please provide an update on your assigned tasks that are due this week.</textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Urgency</label>
+                        <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            <option>Normal</option>
+                            <option>High</option>
+                            <option>Urgent</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded">
+                        <label class="ml-2 block text-sm text-gray-700">Send copy to supervisor</label>
+                    </div>
+                    <button class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">Send Reminder</button>
+                </div>
+            `);
+        }
+        
+        // Function to reassign task
+        function reassignTask(taskId, taskName) {
+            showModal('Reassign Task', `
+                <div class="space-y-4">
+                    <p>Reassign task <strong>${taskId}: ${taskName}</strong></p>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Current Assignee</label>
+                        <p class="text-sm">Vikram Patel</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">New Assignee</label>
+                        <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            <option>Rahul Kumar</option>
+                            <option>Priya Singh</option>
+                            <option>Ananya Reddy</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Reason for Reassignment</label>
+                        <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            <option>Workload Balancing</option>
+                            <option>Specialized Skills Required</option>
+                            <option>Current Assignee Unavailable</option>
+                            <option>Priority Change</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Additional Notes</label>
+                        <textarea class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary" rows="2"></textarea>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded" checked>
+                        <label class="ml-2 block text-sm text-gray-700">Notify both technicians</label>
+                    </div>
+                    <button class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">Reassign Task</button>
+                </div>
+            `);
+        }
+        
+        // Function to escalate task
+        function escalateTask(taskId) {
+            showModal('Escalate Task', `
+                <div class="space-y-4">
+                    <p>Escalate task <strong>${taskId}</strong></p>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Current Priority</label>
+                        <p class="text-sm">Medium</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">New Priority</label>
+                        <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            <option>High</option>
+                            <option>Critical</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Reason for Escalation</label>
+                        <select class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary">
+                            <option>Production Impact</option>
+                            <option>Safety Concern</option>
+                            <option>Customer Requirement</option>
+                            <option>Deadline Approaching</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Additional Notes</label>
+                        <textarea class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary" rows="2">This task is overdue and affecting production line efficiency.</textarea>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded" checked>
+                        <label class="ml-2 block text-sm text-gray-700">Notify supervisor</label>
+                    </div>
+                    <button class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">Escalate Task</button>
+                </div>
+            `);
+        }
+        
+        // Function to view all technicians
+        function viewAllTechnicians() {
+            showModal('All Technicians', `
+                <div class="max-h-96 overflow-y-auto">
+                    <div class="space-y-4">
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex items-center">
+                                <img src="sanjay.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Rahul Kumar</p>
+                                    <p class="text-xs text-gray-500">Senior Technician</p>
+                                </div>
+                                <div class="ml-auto text-right">
+                                    <p class="text-sm font-medium text-success">92% Completion</p>
+                                    <p class="text-xs text-gray-500">23/25 Tasks</p>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex justify-end space-x-2">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Rahul Kumar')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Rahul Kumar')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex items-center">
+                                <img src="kk.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Priya Singh</p>
+                                    <p class="text-xs text-gray-500">Maintenance Technician</p>
+                                </div>
+                                <div class="ml-auto text-right">
+                                    <p class="text-sm font-medium text-success">88% Completion</p>
+                                    <p class="text-xs text-gray-500">22/25 Tasks</p>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex justify-end space-x-2">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Priya Singh')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Priya Singh')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex items-center">
+                                <img src="sai.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Vikram Patel</p>
+                                    <p class="text-xs text-gray-500">Junior Technician</p>
+                                </div>
+                                <div class="ml-auto text-right">
+                                    <p class="text-sm font-medium text-warning">68% Completion</p>
+                                    <p class="text-xs text-gray-500">15/22 Tasks</p>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex justify-end space-x-2">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Vikram Patel')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Vikram Patel')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex items-center">
+                                <img src="dinesh.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Ananya Reddy</p>
+                                    <p class="text-xs text-gray-500">Maintenance Technician</p>
+                                </div>
+                                <div class="ml-auto text-right">
+                                    <p class="text-sm font-medium text-danger">55% Completion</p>
+                                    <p class="text-xs text-gray-500">11/20 Tasks</p>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex justify-end space-x-2">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Ananya Reddy')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Ananya Reddy')">Send Reminder</button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex items-center">
+                                <img src="pop.jpeg" alt="Technician" class="w-10 h-10 rounded-full mr-3">
+                                <div>
+                                    <p class="font-medium">Arjun Sharma</p>
+                                    <p class="text-xs text-gray-500">Senior Technician</p>
+                                </div>
+                                <div class="ml-auto text-right">
+                                    <p class="text-sm font-medium text-success">95% Completion</p>
+                                    <p class="text-xs text-gray-500">19/20 Tasks</p>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex justify-end space-x-2">
+                                <button class="text-xs px-2 py-1 bg-blue-50 text-primary rounded hover:bg-blue-100" onclick="viewTechnicianDetails('Arjun Sharma')">View Details</button>
+                                <button class="text-xs px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200" onclick="sendReminder('Arjun Sharma')">Send Reminder</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `);
+        }
+        
+        // Modal functionality
+        function showModal(title, content) {
+            // Remove any existing modal
+            const existingModal = document.getElementById('modal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+            
+            // Create modal element
+            const modal = document.createElement('div');
+            modal.id = 'modal';
+            modal.className = 'fixed inset-0 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity"></div>
+                <div class="bg-white rounded-lg overflow-hidden shadow-xl transform transition-all sm:max-w-lg sm:w-full">
+                    <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900">${title}</h3>
+                            <button id="closeModal" class="text-gray-400 hover:text-gray-500">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div>
+                            ${content}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Add modal to body
+            document.body.appendChild(modal);
+            
+            // Add event listener to close button
+            document.getElementById('closeModal').addEventListener('click', function() {
+                modal.remove();
+            });
+            
+            // Close modal when clicking outside
+            modal.querySelector('.fixed.inset-0').addEventListener('click', function() {
+                modal.remove();
+            });
+        }
+        
+        // Logout function
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                window.location.href = 'index.html';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="common.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#1e40af',
+                        accent: '#3b82f6',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        success: '#10b981',
+                        dark: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .sidebar.collapsed {
+            width: 80px;
+            overflow: hidden;
+        }
+        .sidebar.collapsed .sidebar-text,
+        .sidebar.collapsed .logo-text,
+        .sidebar.collapsed .user-name,
+        .sidebar.collapsed .user-role,
+        .sidebar.collapsed .menu-title,
+        .sidebar.collapsed .notification-badge {
+            display: none !important;
+        }
+        .main-content {
+            transition: all 0.3s ease;
+            margin-left: 256px;
+        }
+        
+        /* Dark theme styles */
+        .dark {
+            color-scheme: dark;
+        }
+        .dark body {
+            background-color: #1f2937;
+            color: #f3f4f6;
+        }
+        .dark .bg-white {
+            background-color: #111827;
+        }
+        .dark .bg-gray-50 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-100 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-200 {
+            background-color: #374151;
+        }
+        .dark .text-gray-500 {
+            color: #9ca3af;
+        }
+        .dark .text-gray-600 {
+            color: #d1d5db;
+        }
+        .dark .text-gray-700 {
+            color: #e5e7eb;
+        }
+        .dark .text-gray-800 {
+            color: #f3f4f6;
+        }
+        .dark .border-gray-200 {
+            border-color: #374151;
+        }
+        .dark .border-gray-300 {
+            border-color: #4b5563;
+        }
+        .dark .hover\:bg-gray-100:hover {
+            background-color: #374151;
+        }
+        .dark .shadow {
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+        }
+        .dark .shadow-sm {
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+        .sidebar.collapsed ~ .main-content {
+            margin-left: 80px;
+        }
+        @media (max-width: 768px) {
+            .sidebar.collapsed ~ .main-content {
+                margin-left: 0;
+            }
+        }
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        .sidebar {
+            transition: all 0.3s ease;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                z-index: 1000;
+                height: 100vh;
+            }
+            .sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0 !important;
+            }
+        }
+        .notification-item {
+            transition: all 0.2s ease;
+        }
+        .notification-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .notification-critical {
+            border-left: 4px solid #ef4444;
+        }
+        .notification-warning {
+            border-left: 4px solid #f59e0b;
+        }
+        .notification-reminder {
+            border-left: 4px solid #3b82f6;
+        }
+        .tab-active {
+            border-bottom: 2px solid #2563eb;
+            color: #2563eb;
+        }
+        .notification-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .dot-critical {
+            background-color: #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+        .dot-warning {
+            background-color: #f59e0b;
+        }
+        .dot-reminder {
+            background-color: #3b82f6;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .notification-unread {
+            background-color: rgba(59, 130, 246, 0.05);
+        }
+        
+        /* Toggle switch styles */
+        .toggle-checkbox {
+            right: 0;
+            z-index: 5;
+            opacity: 0;
+        }
+        
+        .toggle-label {
+            position: relative;
+            background-color: #e5e7eb;
+            transition: all 0.3s ease-in-out;
+        }
+        
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #3b82f6;
+        }
+        
+        .toggle-checkbox:checked + .toggle-label:before {
+            right: 0px;
+            left: auto;
+        }
+        
+        .toggle-label:before {
+            position: absolute;
+            content: "";
+            height: 1.25rem;
+            width: 1.25rem;
+            left: 0px;
+            bottom: 0px;
+            top: 0px;
+            margin: auto 0;
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+            background-color: white;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <div class="sidebar bg-white w-64 border-r border-gray-200 flex flex-col">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <div class="flex items-center">
+                    <i class="fas fa-cogs text-primary text-xl"></i>
+                    <h1 class="text-xl font-bold text-primary ml-2 sidebar-text logo-text">MaintainXpert</h1>
+                </div>
+                <button class="text-gray-500 hover:text-gray-700 sidebar-toggle hidden md:block" id="sidebarToggle">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto">
+                <nav class="p-4">
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Main Menu</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="manager.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tachometer-alt mr-3"></i>
+                                    <span class="sidebar-text">Dashboard</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msupervisiors.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-user-tie mr-3"></i>
+                                    <span class="sidebar-text">Supervisors</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mmaintanence.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tools mr-3"></i>
+                                    <span class="sidebar-text">Maintenance</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mnotifications.html" class="flex items-center p-2 text-primary bg-blue-50 rounded-lg relative">
+                                    <i class="fas fa-bell mr-3"></i>
+                                    <span class="sidebar-text">Notifications</span>
+                                    <span class="notification-badge">5</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#reports" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-bar mr-3"></i>
+                                    <span class="sidebar-text">Reports</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Management</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="Mworkorders.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-clipboard-list mr-3"></i>
+                                    <span class="sidebar-text">Work Orders</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#inventory" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-boxes mr-3"></i>
+                                    <span class="sidebar-text">Inventory</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="#analytics" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-line mr-3"></i>
+                                    <span class="sidebar-text">Analytics</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Administration</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="#users" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-users-cog mr-3"></i>
+                                    <span class="sidebar-text">User Management</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msettings.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-cog mr-3"></i>
+                                    <span class="sidebar-text">Settings</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center justify-between w-full">
+                    <!-- Profile Info -->
+                    <div class="flex items-center space-x-2 cursor-pointer" onclick="window.location.href='Msettings.html'">
+                        <img src="pop.jpeg" alt="User" class="w-8 h-8 rounded-full">
+                        <div class="leading-tight">
+                            <p class="text-sm font-medium user-name">Pruthvi Chevuri</p>
+                            <p class="text-xs text-gray-500 user-role">Maintenance Manager</p>
+                        </div>
+                    </div>
+                    <!-- Logout Icon -->
+                    <button onclick="logout()" title="Logout" class="sidebar-text">
+                        <i class="fas fa-sign-out-alt text-gray-500 hover:text-red-600 text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 overflow-auto main-content">
+            <!-- Header -->
+            <header class="bg-white shadow-sm p-4 flex justify-between items-center">
+                <button class="text-gray-600 md:hidden" id="mobileSidebarToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h2 class="text-lg font-semibold text-gray-800">Notifications</h2>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <button class="text-gray-600 hover:text-gray-800" id="notificationButton">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge">5</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center cursor-pointer" onclick="window.location.href='Msettings.html'">
+                        <img src="pop.jpeg" alt="User" class="w-8 h-8 rounded-full mr-2">
+                        <span class="hidden md:inline">Pruthvi Chevuri</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Notification Center Content -->
+            <main class="p-4">
+                <!-- Notification Summary -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-red-100 text-danger mr-4">
+                                <i class="fas fa-exclamation-circle"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Critical Alerts</p>
+                                <p class="text-2xl font-bold">3</p>
+                                <p class="text-xs text-red-500 mt-1">Requires immediate attention</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-yellow-100 text-warning mr-4">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Warnings</p>
+                                <p class="text-2xl font-bold">7</p>
+                                <p class="text-xs text-yellow-600 mt-1">Needs attention soon</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow cursor-pointer hover:shadow-md transition-all">
+                        <div class="flex items-center">
+                            <div class="p-3 rounded-full bg-blue-100 text-primary mr-4">
+                                <i class="fas fa-bell"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Reminders</p>
+                                <p class="text-2xl font-bold">12</p>
+                                <p class="text-xs text-blue-600 mt-1">General notifications</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notification Tabs and Content -->
+                <div class="bg-white rounded-lg shadow mb-6">
+                    <!-- Tabs -->
+                    <div class="flex border-b border-gray-200">
+                        <button id="tab-all" class="tab-button flex-1 py-3 px-4 text-center font-medium tab-active" onclick="switchTab('all')">
+                            All Notifications
+                        </button>
+                        <button id="tab-critical" class="tab-button flex-1 py-3 px-4 text-center font-medium" onclick="switchTab('critical')">
+                            <span class="notification-dot dot-critical"></span>Critical
+                        </button>
+                        <button id="tab-warning" class="tab-button flex-1 py-3 px-4 text-center font-medium" onclick="switchTab('warning')">
+                            <span class="notification-dot dot-warning"></span>Warnings
+                        </button>
+                        <button id="tab-reminder" class="tab-button flex-1 py-3 px-4 text-center font-medium" onclick="switchTab('reminder')">
+                            <span class="notification-dot dot-reminder"></span>Reminders
+                        </button>
+                    </div>
+
+                    <!-- Notification List -->
+                    <div class="p-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">Recent Notifications</h3>
+                            <div class="flex space-x-2">
+                                <button class="text-xs px-3 py-1 bg-blue-50 text-primary rounded-full">
+                                    Mark All as Read
+                                </button>
+                                <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full">
+                                    <i class="fas fa-filter mr-1"></i>Filter
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Notification Items -->
+                        <div id="notification-list">
+                            <!-- Critical Notifications -->
+                            <div class="notification-item notification-critical notification-unread p-4 mb-3 rounded-lg border border-gray-200 bg-white">
+                                <div class="flex justify-between">
+                                    <div class="flex items-start">
+                                        <div class="p-2 rounded-full bg-red-100 text-danger mr-3">
+                                            <i class="fas fa-exclamation-circle"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-medium">Emergency Breakdown - Line 3 Assembly</h4>
+                                            <p class="text-sm text-gray-600 mt-1">Critical machine failure reported by Supervisor Raj. Production halted.</p>
+                                            <div class="flex items-center mt-2">
+                                                <img src="sanjay.jpeg" alt="User" class="w-5 h-5 rounded-full mr-1">
+                                                <span class="text-xs text-gray-500">From: Raj Kumar (Supervisor)</span>
+                                                <span class="text-xs text-gray-500 ml-3"><i class="far fa-clock mr-1"></i>10 minutes ago</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col space-y-2">
+                                        <button class="text-xs px-3 py-1 bg-red-50 text-red-600 rounded-full hover:bg-red-100" onclick="assignFollowUp('emergency-breakdown-1')">
+                                            Assign Follow-up
+                                        </button>
+                                        <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200" onclick="acknowledgeNotification('emergency-breakdown-1')">
+                                            Acknowledge
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="notification-item notification-critical p-4 mb-3 rounded-lg border border-gray-200 bg-white">
+                                <div class="flex justify-between">
+                                    <div class="flex items-start">
+                                        <div class="p-2 rounded-full bg-red-100 text-danger mr-3">
+                                            <i class="fas fa-exclamation-circle"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-medium">Overdue Critical Maintenance - Cooling System</h4>
+                                            <p class="text-sm text-gray-600 mt-1">Scheduled maintenance is 3 days overdue. Risk of system failure increasing.</p>
+                                            <div class="flex items-center mt-2">
+                                                <span class="text-xs text-gray-500">System Alert</span>
+                                                <span class="text-xs text-gray-500 ml-3"><i class="far fa-clock mr-1"></i>2 hours ago</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col space-y-2">
+                                        <button class="text-xs px-3 py-1 bg-red-50 text-red-600 rounded-full hover:bg-red-100" onclick="assignFollowUp('overdue-maintenance-1')">
+                                            Assign Follow-up
+                                        </button>
+                                        <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200" onclick="acknowledgeNotification('overdue-maintenance-1')">
+                                            Acknowledge
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Warning Notifications -->
+                            <div class="notification-item notification-warning notification-unread p-4 mb-3 rounded-lg border border-gray-200 bg-white">
+                                <div class="flex justify-between">
+                                    <div class="flex items-start">
+                                        <div class="p-2 rounded-full bg-yellow-100 text-warning mr-3">
+                                            <i class="fas fa-exclamation-triangle"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-medium">Low Inventory Alert - Hydraulic Fluid</h4>
+                                            <p class="text-sm text-gray-600 mt-1">Inventory levels below 15%. Order new supplies soon to avoid disruption.</p>
+                                            <div class="flex items-center mt-2">
+                                                <span class="text-xs text-gray-500">Inventory System</span>
+                                                <span class="text-xs text-gray-500 ml-3"><i class="far fa-clock mr-1"></i>Yesterday</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col space-y-2">
+                                        <button class="text-xs px-3 py-1 bg-yellow-50 text-yellow-600 rounded-full hover:bg-yellow-100" onclick="assignFollowUp('inventory-alert-1')">
+                                            Assign Follow-up
+                                        </button>
+                                        <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200" onclick="acknowledgeNotification('inventory-alert-1')">
+                                            Acknowledge
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Reminder Notifications -->
+                            <div class="notification-item notification-reminder p-4 mb-3 rounded-lg border border-gray-200 bg-white">
+                                <div class="flex justify-between">
+                                    <div class="flex items-start">
+                                        <div class="p-2 rounded-full bg-blue-100 text-primary mr-3">
+                                            <i class="fas fa-bell"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-medium">Monthly Maintenance Report Available</h4>
+                                            <p class="text-sm text-gray-600 mt-1">The maintenance performance report for last month is now available for review.</p>
+                                            <div class="flex items-center mt-2">
+                                                <span class="text-xs text-gray-500">Reporting System</span>
+                                                <span class="text-xs text-gray-500 ml-3"><i class="far fa-clock mr-1"></i>2 days ago</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col space-y-2">
+                                        <button class="text-xs px-3 py-1 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100" onclick="viewReport('monthly-report-1')">
+                                            View Report
+                                        </button>
+                                        <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200" onclick="acknowledgeNotification('monthly-report-1')">
+                                            Dismiss
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="notification-item notification-reminder notification-unread p-4 mb-3 rounded-lg border border-gray-200 bg-white">
+                                <div class="flex justify-between">
+                                    <div class="flex items-start">
+                                        <div class="p-2 rounded-full bg-blue-100 text-primary mr-3">
+                                            <i class="fas fa-bell"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-medium">Message from Head Office</h4>
+                                            <p class="text-sm text-gray-600 mt-1">New maintenance protocols will be implemented starting next week. Training session scheduled.</p>
+                                            <div class="flex items-center mt-2">
+                                                <span class="text-xs text-gray-500">From: Head Office</span>
+                                                <span class="text-xs text-gray-500 ml-3"><i class="far fa-clock mr-1"></i>3 days ago</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col space-y-2">
+                                        <button class="text-xs px-3 py-1 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100" onclick="viewDetails('head-office-1')">
+                                            View Details
+                                        </button>
+                                        <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200" onclick="acknowledgeNotification('head-office-1')">
+                                            Acknowledge
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Load More Button -->
+                        <div class="text-center mt-4">
+                            <button class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
+                                Load More
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notification Settings -->
+                <div class="bg-white p-4 rounded-lg shadow mb-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold">Notification Settings</h3>
+                        <button class="text-primary text-sm font-medium cursor-pointer hover:underline">
+                            Edit Preferences
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <i class="fas fa-envelope text-primary mr-2"></i>
+                                    <span>Email Notifications</span>
+                                </div>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none">
+                                    <input type="checkbox" name="toggle-email" id="toggle-email" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" checked>
+                                    <label for="toggle-email" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <i class="fas fa-mobile-alt text-primary mr-2"></i>
+                                    <span>SMS Alerts</span>
+                                </div>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none">
+                                    <input type="checkbox" name="toggle-sms" id="toggle-sms" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" checked>
+                                    <label for="toggle-sms" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-3 border border-gray-200 rounded-lg">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <i class="fas fa-desktop text-primary mr-2"></i>
+                                    <span>Desktop Alerts</span>
+                                </div>
+                                <div class="relative inline-block w-10 mr-2 align-middle select-none">
+                                    <input type="checkbox" name="toggle-desktop" id="toggle-desktop" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer" checked>
+                                    <label for="toggle-desktop" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal for Assign Follow-up -->
+    <div id="assignFollowUpModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                <h3 class="text-lg font-semibold">Assign Follow-up</h3>
+                <button class="text-gray-500 hover:text-gray-700" onclick="closeModal('assignFollowUpModal')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4">
+                <form id="followUpForm">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-medium mb-2" for="assignee">
+                            Assign To
+                        </label>
+                        <select id="assignee" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">Select Assignee</option>
+                            <option value="raj">Raj Kumar (Supervisor)</option>
+                            <option value="sanjay">Sanjay Patel (Technician)</option>
+                            <option value="dinesh">Dinesh Sharma (Technician)</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-medium mb-2" for="priority">
+                            Priority
+                        </label>
+                        <select id="priority" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-medium mb-2" for="dueDate">
+                            Due Date
+                        </label>
+                        <input type="date" id="dueDate" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-medium mb-2" for="notes">
+                            Notes
+                        </label>
+                        <textarea id="notes" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-2">
+                        <button type="button" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300" onclick="closeModal('assignFollowUpModal')">
+                            Cancel
+                        </button>
+                        <button type="button" class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary" onclick="submitFollowUp()">
+                            Assign
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for View Details -->
+    <div id="viewDetailsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-lg w-full max-w-md mx-4">
+            <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+                <h3 class="text-lg font-semibold" id="detailsModalTitle">Notification Details</h3>
+                <button class="text-gray-500 hover:text-gray-700" onclick="closeModal('viewDetailsModal')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4" id="detailsModalContent">
+                <!-- Content will be dynamically inserted here -->
+            </div>
+            <div class="p-4 border-t border-gray-200 flex justify-end">
+                <button class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary" onclick="closeModal('viewDetailsModal')">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize sidebar toggle functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            // Sidebar toggle for desktop
+            const sidebarToggle = document.getElementById('sidebarToggle');
+            const sidebar = document.querySelector('.sidebar');
+            
+            if (sidebarToggle) {
+                sidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                    const icon = sidebarToggle.querySelector('i');
+                    if (sidebar.classList.contains('collapsed')) {
+                        icon.classList.remove('fa-chevron-left');
+                        icon.classList.add('fa-chevron-right');
+                    } else {
+                        icon.classList.remove('fa-chevron-right');
+                        icon.classList.add('fa-chevron-left');
+                    }
+                });
+            }
+            
+            // Sidebar toggle for mobile
+            const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
+            if (mobileSidebarToggle) {
+                mobileSidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                });
+            }
+
+            // Initialize notification tabs
+            setupNotificationTabs();
+            
+            // Setup summary cards click events
+            setupSummaryCards();
+            
+            // Setup notification action buttons
+            setupNotificationActions();
+            
+            // Setup notification settings toggles
+            setupNotificationSettings();
+        });
+        
+        // Setup summary cards click functionality
+        function setupSummaryCards() {
+            const summaryCards = document.querySelectorAll('.grid.grid-cols-1.md\\:grid-cols-3.gap-4.mb-6 > div');
+            
+            summaryCards.forEach(card => {
+                card.addEventListener('click', function() {
+                    // Get card type from the icon class
+                    const iconElement = this.querySelector('i');
+                    let cardType = 'Notification';
+                    let cardContent = '';
+                    
+                    if (iconElement.classList.contains('fa-exclamation-circle')) {
+                        cardType = 'Critical Alerts';
+                        cardContent = `
+                            <div class="mb-4">
+                                <h4 class="font-medium mb-2">Active Critical Alerts</h4>
+                                <ul class="text-sm text-gray-600 list-disc pl-5">
+                                    <li>Emergency Breakdown - Line 3 Assembly</li>
+                                    <li>Overdue Critical Maintenance - Cooling System</li>
+                                    <li>Safety Violation Alert - Section B</li>
+                                </ul>
+                            </div>
+                            <div class="mb-4">
+                                <h4 class="font-medium mb-2">Response Time</h4>
+                                <p class="text-sm text-gray-600">Average response time for critical alerts: <span class="font-bold">28 minutes</span></p>
+                            </div>
+                            <div>
+                                <h4 class="font-medium mb-2">Recommended Actions</h4>
+                                <p class="text-sm text-gray-600">Prioritize Line 3 Assembly breakdown. Assign additional technicians to resolve cooling system maintenance.</p>
+                            </div>
+                        `;
+                    } else if (iconElement.classList.contains('fa-exclamation-triangle')) {
+                        cardType = 'Warnings';
+                        cardContent = `
+                            <div class="mb-4">
+                                <h4 class="font-medium mb-2">Active Warnings</h4>
+                                <ul class="text-sm text-gray-600 list-disc pl-5">
+                                    <li>Low Inventory Alert - Hydraulic Fluid</li>
+                                    <li>Maintenance Due Soon - Conveyor Belt</li>
+                                    <li>Performance Degradation - Packaging Unit</li>
+                                    <li>Technician Availability Warning</li>
+                                    <li>Quality Control Threshold Warning</li>
+                                    <li>Equipment Calibration Due</li>
+                                    <li>Scheduled Downtime Approaching</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-medium mb-2">Recommended Actions</h4>
+                                <p class="text-sm text-gray-600">Order hydraulic fluid supplies. Schedule maintenance for conveyor belt within the next 5 days.</p>
+                            </div>
+                        `;
+                    } else if (iconElement.classList.contains('fa-bell')) {
+                        cardType = 'Reminders';
+                        cardContent = `
+                            <div class="mb-4">
+                                <h4 class="font-medium mb-2">Active Reminders</h4>
+                                <ul class="text-sm text-gray-600 list-disc pl-5">
+                                    <li>Monthly Maintenance Report Available</li>
+                                    <li>Message from Head Office</li>
+                                    <li>Scheduled Maintenance - Section A</li>
+                                    <li>Team Meeting - Tomorrow, 9:00 AM</li>
+                                    <li>Training Session - Friday, 10:00 AM</li>
+                                    <li>Inventory Audit - Next Week</li>
+                                    <li>Performance Review Due</li>
+                                    <li>Software Update Available</li>
+                                    <li>Documentation Update Required</li>
+                                    <li>Budget Review Meeting</li>
+                                    <li>Certification Renewal</li>
+                                    <li>Vendor Meeting Scheduled</li>
+                                </ul>
+                            </div>
+                        `;
+                    }
+                    
+                    // Set modal title and content
+                    document.getElementById('detailsModalTitle').textContent = cardType + ' Details';
+                    document.getElementById('detailsModalContent').innerHTML = cardContent;
+                    
+                    // Show the modal
+                    document.getElementById('viewDetailsModal').classList.remove('hidden');
+                });
+            });
+        }
+        
+        // Setup notification action buttons
+        function setupNotificationActions() {
+            // Mark All as Read button
+            const markAllReadBtn = document.querySelector('button.text-xs.px-3.py-1.bg-blue-50.text-primary.rounded-full');
+            if (markAllReadBtn) {
+                markAllReadBtn.addEventListener('click', function() {
+                    // Remove unread class from all notifications
+                    document.querySelectorAll('.notification-unread').forEach(item => {
+                        item.classList.remove('notification-unread');
+                    });
+                    
+                    // Update notification badge count
+                    const badges = document.querySelectorAll('.notification-badge');
+                    badges.forEach(badge => {
+                        badge.textContent = '0';
+                    });
+                    
+                    // Show confirmation message
+                    alert('All notifications marked as read');
+                });
+            }
+            
+            // Filter button
+            const filterBtn = document.querySelector('button.text-xs.px-3.py-1.bg-gray-100.text-gray-600.rounded-full');
+            if (filterBtn) {
+                filterBtn.addEventListener('click', function() {
+                    // Show filter options in a modal
+                    document.getElementById('detailsModalTitle').textContent = 'Filter Notifications';
+                    document.getElementById('detailsModalContent').innerHTML = `
+                        <div class="mb-4">
+                            <h4 class="font-medium mb-2">Filter By Type</h4>
+                            <div class="space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Critical Alerts
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Warnings
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Reminders
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <h4 class="font-medium mb-2">Filter By Date</h4>
+                            <select class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                <option>All Time</option>
+                                <option>Today</option>
+                                <option>Last 7 Days</option>
+                                <option>Last 30 Days</option>
+                            </select>
+                        </div>
+                        <div class="mb-4">
+                            <h4 class="font-medium mb-2">Filter By Status</h4>
+                            <div class="space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Unread
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Read
+                                </label>
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary">Apply Filters</button>
+                        </div>
+                    `;
+                    
+                    // Show the modal
+                    document.getElementById('viewDetailsModal').classList.remove('hidden');
+                });
+            }
+            
+            // Load More button
+            const loadMoreBtn = document.querySelector('.text-center.mt-4 button');
+            if (loadMoreBtn) {
+                loadMoreBtn.addEventListener('click', function() {
+                    // Add more notification items
+                    const notificationList = document.getElementById('notification-list');
+                    
+                    // Create a new notification item
+                    const newNotification = document.createElement('div');
+                    newNotification.className = 'notification-item notification-reminder p-4 mb-3 rounded-lg border border-gray-200 bg-white';
+                    newNotification.innerHTML = `
+                        <div class="flex justify-between">
+                            <div class="flex items-start">
+                                <div class="p-2 rounded-full bg-blue-100 text-primary mr-3">
+                                    <i class="fas fa-bell"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-medium">Scheduled Maintenance Reminder</h4>
+                                    <p class="text-sm text-gray-600 mt-1">Regular maintenance for Section A equipment is scheduled for tomorrow.</p>
+                                    <div class="flex items-center mt-2">
+                                        <span class="text-xs text-gray-500">System Reminder</span>
+                                        <span class="text-xs text-gray-500 ml-3"><i class="far fa-clock mr-1"></i>Just now</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex flex-col space-y-2">
+                                <button class="text-xs px-3 py-1 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100" onclick="viewDetails('scheduled-maintenance-1')">
+                                    View Details
+                                </button>
+                                <button class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200" onclick="acknowledgeNotification('scheduled-maintenance-1')">
+                                    Acknowledge
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Add the new notification to the list
+                    notificationList.appendChild(newNotification);
+                    
+                    // Disable the button after loading more items
+                    this.disabled = true;
+                    this.textContent = 'No More Notifications';
+                    this.classList.add('opacity-50');
+                });
+            }
+        }
+        
+        // Setup notification settings toggles
+        function setupNotificationSettings() {
+            // Get all toggle checkboxes
+            const toggles = document.querySelectorAll('.toggle-checkbox');
+            
+            // Add event listeners to each toggle
+            toggles.forEach(toggle => {
+                toggle.addEventListener('change', function() {
+                    const toggleType = this.id.replace('toggle-', '');
+                    const isEnabled = this.checked;
+                    
+                    // Show confirmation message
+                    if (isEnabled) {
+                        alert(`${toggleType.charAt(0).toUpperCase() + toggleType.slice(1)} notifications enabled`);
+                    } else {
+                        alert(`${toggleType.charAt(0).toUpperCase() + toggleType.slice(1)} notifications disabled`);
+                    }
+                });
+            });
+            
+            // Edit Preferences button
+            const editPrefsBtn = document.querySelector('button.text-primary.text-sm.font-medium');
+            if (editPrefsBtn) {
+                editPrefsBtn.addEventListener('click', function() {
+                    // Show preferences modal
+                    document.getElementById('detailsModalTitle').textContent = 'Notification Preferences';
+                    document.getElementById('detailsModalContent').innerHTML = `
+                        <div class="mb-4">
+                            <h4 class="font-medium mb-2">Notification Types</h4>
+                            <div class="space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Critical Alerts
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Warnings
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Reminders
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> System Updates
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="mr-2" checked> Reports
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <h4 class="font-medium mb-2">Notification Frequency</h4>
+                            <select class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                <option>Real-time</option>
+                                <option>Hourly Digest</option>
+                                <option>Daily Digest</option>
+                                <option>Weekly Digest</option>
+                            </select>
+                        </div>
+                        <div class="mb-4">
+                            <h4 class="font-medium mb-2">Contact Information</h4>
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-sm text-gray-600 mb-1">Email</label>
+                                    <input type="email" value="pruthvi@maintainxpert.com" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-gray-600 mb-1">Phone (for SMS)</label>
+                                    <input type="tel" value="+91 98765 43210" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-end">
+                            <button class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary">Save Preferences</button>
+                        </div>
+                    `;
+                    
+                    // Show the modal
+                    document.getElementById('viewDetailsModal').classList.remove('hidden');
+                });
+            }
+        }
+
+        // Tab switching functionality
+        function switchTab(tabId) {
+            // Remove active class from all tabs
+            document.querySelectorAll('.tab-button').forEach(tab => {
+                tab.classList.remove('tab-active');
+            });
+            
+            // Add active class to selected tab
+            document.getElementById(`tab-${tabId}`).classList.add('tab-active');
+            
+            // Filter notifications based on selected tab
+            filterNotifications(tabId);
+        }
+
+        // Filter notifications based on tab
+        function filterNotifications(tabId) {
+            const allNotifications = document.querySelectorAll('.notification-item');
+            
+            if (tabId === 'all') {
+                // Show all notifications
+                allNotifications.forEach(item => {
+                    item.style.display = 'block';
+                });
+            } else {
+                // Show only notifications of selected type
+                allNotifications.forEach(item => {
+                    if (item.classList.contains(`notification-${tabId}`)) {
+                        item.style.display = 'block';
+                    } else {
+                        item.style.display = 'none';
+                    }
+                });
+            }
+        }
+
+        // Setup notification tabs
+        function setupNotificationTabs() {
+            // Set initial tab
+            switchTab('all');
+            
+            // Add event listeners to tab buttons
+            document.querySelectorAll('.tab-button').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const tabId = this.id.replace('tab-', '');
+                    switchTab(tabId);
+                });
+            });
+        }
+
+        // Assign follow-up functionality
+        function assignFollowUp(notificationId) {
+            // Store the notification ID for reference
+            document.getElementById('followUpForm').dataset.notificationId = notificationId;
+            
+            // Show the modal
+            document.getElementById('assignFollowUpModal').classList.remove('hidden');
+        }
+
+        // Submit follow-up assignment
+        function submitFollowUp() {
+            const form = document.getElementById('followUpForm');
+            const notificationId = form.dataset.notificationId;
+            const assignee = document.getElementById('assignee').value;
+            const priority = document.getElementById('priority').value;
+            const dueDate = document.getElementById('dueDate').value;
+            const notes = document.getElementById('notes').value;
+            
+            // Validate form
+            if (!assignee) {
+                alert('Please select an assignee');
+                return;
+            }
+            
+            if (!dueDate) {
+                alert('Please select a due date');
+                return;
+            }
+            
+            // In a real application, you would send this data to the server
+            console.log('Follow-up assigned:', {
+                notificationId,
+                assignee,
+                priority,
+                dueDate,
+                notes
+            });
+            
+            // Close the modal
+            closeModal('assignFollowUpModal');
+            
+            // Show success message
+            alert('Follow-up assigned successfully!');
+            
+            // Mark the notification as acknowledged
+            acknowledgeNotification(notificationId);
+        }
+
+        // Acknowledge notification
+        function acknowledgeNotification(notificationId) {
+            // Find the notification element
+            const notificationElements = document.querySelectorAll('.notification-item');
+            let targetNotification = null;
+            
+            notificationElements.forEach(element => {
+                if (element.querySelector('button').onclick.toString().includes(notificationId)) {
+                    targetNotification = element;
+                }
+            });
+            
+            if (targetNotification) {
+                // Remove the unread class
+                targetNotification.classList.remove('notification-unread');
+                
+                // In a real application, you would send this data to the server
+                console.log('Notification acknowledged:', notificationId);
+            }
+        }
+
+        // View report or details
+        function viewReport(reportId) {
+            // Set modal title
+            document.getElementById('detailsModalTitle').textContent = 'Monthly Maintenance Report';
+            
+            // Set modal content
+            document.getElementById('detailsModalContent').innerHTML = `
+                <div class="mb-4">
+                    <h4 class="font-medium mb-2">Performance Summary</h4>
+                    <p class="text-sm text-gray-600">Overall maintenance performance has improved by 12% compared to the previous month. Task completion rate is at 92%.</p>
+                </div>
+                <div class="mb-4">
+                    <h4 class="font-medium mb-2">Key Metrics</h4>
+                    <ul class="text-sm text-gray-600 list-disc pl-5">
+                        <li>Average response time: 2.3 hours</li>
+                        <li>Preventive maintenance compliance: 96%</li>
+                        <li>Equipment downtime: 3.2%</li>
+                        <li>Work order backlog: 8 tasks</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-medium mb-2">Recommendations</h4>
+                    <p class="text-sm text-gray-600">Focus on reducing response time for Line 2 equipment. Schedule additional training for new technicians.</p>
+                </div>
+            `;
+            
+            // Show the modal
+            document.getElementById('viewDetailsModal').classList.remove('hidden');
+            
+            // Mark the notification as acknowledged
+            acknowledgeNotification(reportId);
+        }
+
+        // View notification details
+        function viewDetails(notificationId) {
+            // Set modal title based on notification ID
+            let title = 'Notification Details';
+            let content = '';
+            
+            if (notificationId === 'head-office-1') {
+                title = 'Message from Head Office';
+                content = `
+                    <div class="mb-4">
+                        <h4 class="font-medium mb-2">New Maintenance Protocols</h4>
+                        <p class="text-sm text-gray-600">Starting next week, all maintenance teams will implement the new ISO-certified maintenance protocols. These changes aim to improve efficiency and safety across all facilities.</p>
+                    </div>
+                    <div class="mb-4">
+                        <h4 class="font-medium mb-2">Training Schedule</h4>
+                        <p class="text-sm text-gray-600">A mandatory training session will be held on Friday, 10:00 AM in the main conference room. All supervisors and senior technicians must attend.</p>
+                    </div>
+                    <div>
+                        <h4 class="font-medium mb-2">Implementation Timeline</h4>
+                        <ul class="text-sm text-gray-600 list-disc pl-5">
+                            <li>Week 1: Training and documentation</li>
+                            <li>Week 2: Pilot implementation in Section A</li>
+                            <li>Week 3: Full implementation across all sections</li>
+                            <li>Week 4: Review and adjustments</li>
+                        </ul>
+                    </div>
+                `;
+            } else {
+                content = `<p class="text-sm text-gray-600">Details for notification ${notificationId} are not available.</p>`;
+            }
+            
+            // Set modal title and content
+            document.getElementById('detailsModalTitle').textContent = title;
+            document.getElementById('detailsModalContent').innerHTML = content;
+            
+            // Show the modal
+            document.getElementById('viewDetailsModal').classList.remove('hidden');
+            
+            // Mark the notification as acknowledged
+            acknowledgeNotification(notificationId);
+        }
+
+        // Close modal
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // Logout function
+        function logout() {
+            // In a real application, you would handle the logout process
+            alert('Logging out...');
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>

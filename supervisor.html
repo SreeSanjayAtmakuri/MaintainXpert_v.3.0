@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Supervisor Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+<script src="common.js"></script>
+<style>
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .sidebar.collapsed {
+            width: 80px;
+            overflow: hidden;
+        }
+        .sidebar.collapsed .sidebar-text {
+            display: none;
+        }
+        .sidebar.collapsed .logo-text {
+            display: none;
+        }
+        .sidebar.collapsed .user-name {
+            display: none;
+        }
+        .sidebar.collapsed .user-role {
+            display: none;
+        }
+        .sidebar.collapsed .menu-title {
+            display: none;
+        }
+        .main-content {
+            transition: all 0.3s ease;
+            margin-left: 256px;
+        }
+        .sidebar.collapsed ~ .main-content {
+            margin-left: 80px;
+        }
+        @media (max-width: 768px) {
+            .sidebar.collapsed ~ .main-content {
+                margin-left: 0;
+            }
+        }
+        .notification-badge {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        
+        /* Dark theme styles */
+        .dark {
+            color-scheme: dark;
+        }
+        .dark body {
+            background-color: #1f2937;
+            color: #f3f4f6;
+        }
+        .dark .bg-white {
+            background-color: #111827;
+        }
+        .dark .bg-gray-50 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-100 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-200 {
+            background-color: #374151;
+        }
+        .dark .text-gray-500 {
+            color: #9ca3af;
+        }
+        .dark .text-gray-600 {
+            color: #d1d5db;
+        }
+        .dark .text-gray-700 {
+            color: #e5e7eb;
+        }
+        .dark .text-gray-800 {
+            color: #f3f4f6;
+        }
+        .dark .border-gray-200 {
+            border-color: #374151;
+        }
+        .dark .border-gray-300 {
+            border-color: #4b5563;
+        }
+        .dark .hover\:bg-gray-100:hover {
+            background-color: #374151;
+        }
+        .dark .shadow {
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+        }
+        .dark .shadow-sm {
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+        .machine-status {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-operational {
+            background-color: #10b981;
+        }
+        .status-warning {
+            background-color: #f59e0b;
+        }
+        .status-critical {
+            background-color: #ef4444;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                z-index: 1000;
+                height: 100vh;
+            }
+            .sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0 !important;
+            }
+        }
+    </style>
+<script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#1e40af',
+                        accent: '#3b82f6',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        success: '#10b981'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-100 font-sans" id="body">
+<div class="flex h-screen overflow-hidden">
+<!-- Sidebar -->
+<div class="sidebar bg-white w-64 border-r border-gray-200 flex flex-col" id="sidebar">
+<div class="p-4 border-b border-gray-200 flex items-center justify-between">
+<div class="flex items-center">
+<i class="fas fa-cogs text-primary text-xl"></i>
+<h1 class="text-xl font-bold text-primary ml-2 sidebar-text logo-text">MaintainXpert</h1>
+</div>
+<button class="text-gray-500 hover:text-gray-700 sidebar-toggle hidden md:block">
+<i class="fas fa-chevron-left"></i>
+</button>
+</div>
+<div class="flex-1 overflow-y-auto">
+<nav class="p-4">
+<div class="mb-6">
+<p class="text-xs uppercase text-gray-500 font-semibold mb-2 menu-title">Main Menu</p>
+<ul>
+<li class="mb-1">
+<a class="flex items-center p-2 text-primary bg-blue-50 rounded-lg" href="#">
+<i class="fas fa-tachometer-alt mr-3"></i>
+<span class="sidebar-text">Dashboard</span>
+</a>
+</li>
+<li class="mb-1">
+<a class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg" href="machineScanner.html">
+<i class="fas fa-qrcode mr-3"></i>
+<span class="sidebar-text">Machine Scanner</span>
+</a>
+</li>
+<li class="mb-1">
+<a class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg" href="maintenance.html">
+<i class="fas fa-tools mr-3"></i>
+<span class="sidebar-text">Maintenance</span>
+</a>
+</li>
+<li class="mb-1">
+<a class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg relative" href="Snotifications.html">
+<i class="fas fa-bell mr-3"></i>
+<span class="sidebar-text">Notifications</span>
+<span class="notification-badge">5</span>
+</a>
+</li>
+<li class="mb-1">
+<a class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg" href="reports.html">
+<i class="fas fa-chart-bar mr-3"></i>
+<span class="sidebar-text">Reports</span>
+</a>
+</li>
+
+<li class="mb-1">
+<a class="flex items-center p-2 text-primary bg-blue-50 rounded-lg" href="ai-notify.html">
+<i class="fas fa-robot mr-3"></i>
+<span class="sidebar-text">AI Notify</span>
+</a>
+</li>
+</ul>
+</div>
+<div class="mb-6">
+<p class="text-xs uppercase text-gray-500 font-semibold mb-2 menu-title">Administration</p>
+<ul>
+<!--<li class="mb-1">
+                                <a href="#users" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-users mr-3"></i>
+                                    <span class="sidebar-text">Users</span>
+                                </a>
+                            </li>-->
+<li class="mb-1">
+<a class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg" href="Ssettings.html">
+<i class="fas fa-cog mr-3"></i>
+<span class="sidebar-text">Settings</span>
+</a>
+</li>
+</ul>
+</div>
+</nav>
+</div>
+<div class="p-4 border-t border-gray-200">
+<div class="flex items-center justify-between w-full">
+<!-- Profile + Name -->
+<a href="Ssettings.html" class="flex items-center space-x-2 cursor-pointer">
+  <img alt="User" class="w-8 h-8 rounded-full" src="sanjay.jpeg"/>
+  <div class="leading-tight">
+    <p class="text-sm font-medium user-name">Sanjay Atmakuri</p>
+    <p class="text-xs text-gray-500 user-role">Supervisor</p>
+  </div>
+</a>
+<!-- Logout Icon -->
+<button class="sidebar-text" onclick="logout()" title="Logout">
+<i class="fas fa-sign-out-alt text-gray-500 hover:text-red-600 text-lg"></i>
+</button>
+</div>
+</div>
+</div>
+<!-- Main Content -->
+<div class="flex-1 overflow-auto main-content">
+<!-- Header -->
+<header class="bg-white shadow-sm p-4 flex justify-between items-center">
+<button class="text-gray-600 md:hidden" id="mobileSidebarToggle">
+<i class="fas fa-bars"></i>
+</button>
+<h2 class="text-lg font-semibold text-gray-800">Dashboard</h2>
+<div class="flex items-center space-x-4">
+<div class="relative">
+<a class="text-gray-600 hover:text-gray-800" href="Snotifications.html">
+<i class="fas fa-bell"></i>
+<span class="notification-badge">5</span>
+</a>
+</div>
+<a href="Ssettings.html" class="flex items-center cursor-pointer">
+  <img alt="User" class="w-8 h-8 rounded-full mr-2" src="sanjay.jpeg"/>
+  <span class="hidden md:inline">Sanjay Atmakuri</span>
+</a>
+</div>
+</header>
+<!-- Dashboard Content -->
+<main class="p-4">
+<!-- Stats Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+<div class="bg-white p-4 rounded-lg shadow cursor-pointer stat-card" data-type="total">
+<div class="flex items-center">
+<div class="p-3 rounded-full bg-blue-100 text-primary mr-4">
+<i class="fas fa-industry"></i>
+</div>
+<div>
+<p class="text-sm text-gray-500">Total Machines</p>
+<p class="text-2xl font-bold">10</p>
+</div>
+</div>
+</div>
+<div class="bg-white p-4 rounded-lg shadow cursor-pointer stat-card" data-type="operational">
+<div class="flex items-center">
+<div class="p-3 rounded-full bg-green-100 text-success mr-4">
+<i class="fas fa-check-circle"></i>
+</div>
+<div>
+<p class="text-sm text-gray-500">Operational</p>
+<p class="text-2xl font-bold">7</p>
+</div>
+</div>
+</div>
+<div class="bg-white p-4 rounded-lg shadow cursor-pointer stat-card" data-type="needs">
+<div class="flex items-center">
+<div class="p-3 rounded-full bg-yellow-100 text-warning mr-4">
+<i class="fas fa-tools"></i>
+</div>
+<div>
+<p class="text-sm text-gray-500">Needs Maintenance</p>
+<p class="text-2xl font-bold">4</p>
+</div>
+</div>
+</div>
+<div class="bg-white p-4 rounded-lg shadow cursor-pointer stat-card" data-type="critical">
+<div class="flex items-center">
+<div class="p-3 rounded-full bg-red-100 text-danger mr-4">
+<i class="fas fa-exclamation-triangle"></i>
+</div>
+<div>
+<p class="text-sm text-gray-500">Critical</p>
+<p class="text-2xl font-bold">2</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Alerts Section -->
+<div class="bg-white p-4 rounded-lg shadow mb-6">
+<div class="flex justify-between items-center mb-4">
+<h3 class="text-lg font-semibold">Urgent Alerts</h3>
+<button class="text-primary text-sm font-medium">View All</button>
+</div>
+<div class="space-y-3">
+<div class="p-3 border-l-4 border-danger bg-red-50 flex items-start">
+<i class="fas fa-exclamation-circle text-danger mt-1 mr-3"></i>
+<div>
+<p class="font-medium">Machine #12 - Hydraulic Press</p>
+<p class="text-sm text-gray-600">Vibration levels exceeded threshold (12.7mm/s). Immediate inspection required.</p>
+<p class="text-xs text-gray-500 mt-1">2 hours ago</p>
+</div>
+</div>
+<div class="p-3 border-l-4 border-warning bg-yellow-50 flex items-start">
+<i class="fas fa-exclamation-triangle text-warning mt-1 mr-3"></i>
+<div>
+<p class="font-medium">Machine #8 - CNC Router</p>
+<p class="text-sm text-gray-600">Preventive maintenance overdue by 3 days. Scheduled for lubrication and belt inspection.</p>
+<p class="text-xs text-gray-500 mt-1">5 hours ago</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Upcoming Maintenance -->
+<div class="bg-white p-4 rounded-lg shadow mb-6">
+<div class="flex justify-between items-center mb-4">
+<h3 class="text-lg font-semibold">Upcoming Maintenance</h3>
+<button class="text-primary text-sm font-medium">View Calendar</button>
+</div>
+<div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-gray-200">
+<thead class="bg-gray-50">
+<tr>
+<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine</th>
+<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
+<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+</tr>
+</thead>
+<tbody class="bg-white divide-y divide-gray-200">
+<tr>
+<td class="px-4 py-3 whitespace-nowrap">
+<div class="flex items-center">
+<span class="machine-status status-operational"></span>
+<span>#5 - Injection Molder</span>
+</div>
+</td>
+<td class="px-4 py-3 whitespace-nowrap">Preventive</td>
+<td class="px-4 py-3 whitespace-nowrap">Tomorrow, 8:00 AM</td>
+<td class="px-4 py-3 whitespace-nowrap">
+<span class="px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-primary">Scheduled</span>
+</td>
+<td class="px-4 py-3 whitespace-nowrap">
+<button class="text-primary text-sm font-medium maintenance-details" data-machine="#5 - Injection Molder" data-type="Preventive" data-date="Tomorrow, 8:00 AM" data-status="Scheduled" data-technician="John Smith" data-duration="2 hours" data-tasks="Lubrication, Belt inspection, Sensor calibration" data-notes="Regular maintenance to ensure optimal performance. Parts have been ordered and are available in storage.">Details</button>
+</td>
+</tr>
+<tr>
+<td class="px-4 py-3 whitespace-nowrap">
+<div class="flex items-center">
+<span class="machine-status status-warning"></span>
+<span>#14 - Conveyor System</span>
+</div>
+</td>
+<td class="px-4 py-3 whitespace-nowrap">Predictive</td>
+<td class="px-4 py-3 whitespace-nowrap">Today, 2:00 PM</td>
+<td class="px-4 py-3 whitespace-nowrap">
+<span class="px-2 py-1 text-xs font-medium rounded-full bg-yellow-100 text-warning">Pending</span>
+</td>
+<td class="px-4 py-3 whitespace-nowrap">
+<button class="text-primary text-sm font-medium maintenance-details" data-machine="#14 - Conveyor System" data-type="Predictive" data-date="Today, 2:00 PM" data-status="Pending" data-technician="Mike Johnson" data-duration="1.5 hours" data-tasks="Motor inspection, Chain tension adjustment, Bearing replacement" data-notes="Vibration sensors detected unusual patterns. Possible bearing wear in section B. Bring replacement parts.">Details</button>
+</td>
+</tr>
+<tr>
+<td class="px-4 py-3 whitespace-nowrap">
+<div class="flex items-center">
+<span class="machine-status status-operational"></span>
+<span>#3 - Packaging Machine</span>
+</div>
+</td>
+<td class="px-4 py-3 whitespace-nowrap">Preventive</td>
+<td class="px-4 py-3 whitespace-nowrap">Jun 15, 10:00 AM</td>
+<td class="px-4 py-3 whitespace-nowrap">
+<span class="px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-primary">Scheduled</span>
+</td>
+<td class="px-4 py-3 whitespace-nowrap">
+<button class="text-primary text-sm font-medium maintenance-details" data-machine="#3 - Packaging Machine" data-type="Preventive" data-date="Jun 15, 10:00 AM" data-status="Scheduled" data-technician="Sarah Williams" data-duration="3 hours" data-tasks="Software update, Mechanical alignment, Seal replacement, Lubrication" data-notes="Quarterly maintenance as per manufacturer guidelines. Machine will need to be offline for at least 3 hours. Schedule during low production period.">Details</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Machine Status and Analytics -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<!-- Machine Status -->
+<div class="bg-white p-4 rounded-lg shadow">
+<h3 class="text-lg font-semibold mb-4">Machine Status Overview</h3>
+<div class="chart-container">
+<canvas id="machineStatusChart"></canvas>
+</div>
+</div>
+<!-- Maintenance History -->
+<div class="bg-white p-4 rounded-lg shadow">
+<h3 class="text-lg font-semibold mb-4">Recent Maintenance Activities</h3>
+<div class="space-y-4">
+<div class="flex items-start">
+<div class="p-2 bg-green-100 rounded-full mr-3">
+<i class="fas fa-check text-success"></i>
+</div>
+<div>
+<p class="font-medium">Machine #7 - Completed Maintenance</p>
+<p class="text-sm text-gray-600">Routine lubrication and bearing inspection completed by Technician John Doe</p>
+<p class="text-xs text-gray-500 mt-1">Yesterday, 3:45 PM</p>
+</div>
+</div>
+<div class="flex items-start">
+<div class="p-2 bg-blue-100 rounded-full mr-3">
+<i class="fas fa-tools text-primary"></i>
+</div>
+<div>
+<p class="font-medium">Machine #9 - Maintenance Started</p>
+<p class="text-sm text-gray-600">Predictive maintenance initiated based on temperature sensor alerts</p>
+<p class="text-xs text-gray-500 mt-1">Today, 9:30 AM</p>
+</div>
+</div>
+<div class="flex items-start">
+<div class="p-2 bg-yellow-100 rounded-full mr-3">
+<i class="fas fa-clock text-warning"></i>
+</div>
+<div>
+<p class="font-medium">Machine #2 - Maintenance Delayed</p>
+<p class="text-sm text-gray-600">Parts delivery delayed, rescheduled for tomorrow</p>
+<p class="text-xs text-gray-500 mt-1">Jun 10, 11:20 AM</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</div>
+<!-- Add Maintenance Modal -->
+<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden" id="addMaintenanceModal">
+<div class="bg-white rounded-lg shadow-xl w-full max-w-md">
+<div class="p-4 border-b border-gray-200">
+<h3 class="text-lg font-semibold">Schedule New Maintenance</h3>
+</div>
+<div class="p-4">
+<form>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2" for="machine">Machine</label>
+<select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" id="machine">
+<option value="">Select Machine</option>
+<option value="1">#1 - Injection Molder</option>
+<option value="2">#2 - CNC Router</option>
+<option value="3">#3 - Packaging Machine</option>
+<option value="4">#4 - Hydraulic Press</option>
+</select>
+</div>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2" for="type">Maintenance Type</label>
+<select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" id="type">
+<option value="preventive">Preventive Maintenance</option>
+<option value="predictive">Predictive Maintenance</option>
+<option value="corrective">Corrective Maintenance</option>
+</select>
+</div>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2" for="schedule">Schedule Type</label>
+<select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" id="schedule">
+<option value="date">Specific Date</option>
+<option value="runtime">Runtime Hours</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+</select>
+</div>
+<div class="mb-4" id="dateField">
+<label class="block text-gray-700 text-sm font-medium mb-2" for="date">Date &amp; Time</label>
+<input class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" id="date" type="datetime-local"/>
+</div>
+<div class="mb-4 hidden" id="runtimeField">
+<label class="block text-gray-700 text-sm font-medium mb-2" for="runtime">Runtime Hours</label>
+<input class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" id="runtime" placeholder="e.g. 500" type="number"/>
+</div>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2" for="description">Description</label>
+<textarea class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" id="description" rows="3"></textarea>
+</div>
+</form>
+</div>
+<div class="p-4 border-t border-gray-200 flex justify-end space-x-2">
+<button class="px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-100" id="cancelMaintenance">Cancel</button>
+<button class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary">Schedule</button>
+</div>
+</div>
+</div>
+<!-- Notification Modal -->
+<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden" id="notificationModal">
+<div class="bg-white rounded-lg shadow-xl w-full max-w-md">
+<div class="p-4 border-b border-gray-200 flex justify-between items-center">
+<h3 class="text-lg font-semibold">Notification Settings</h3>
+<button class="text-gray-500 hover:text-gray-700" id="closeNotificationModal">
+<i class="fas fa-times"></i>
+</button>
+</div>
+<div class="p-4">
+<form>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2">Notification Channels</label>
+<div class="space-y-2">
+<label class="flex items-center">
+<input checked="" class="form-checkbox text-primary" type="checkbox"/>
+<span class="ml-2">Email</span>
+</label>
+<label class="flex items-center">
+<input checked="" class="form-checkbox text-primary" type="checkbox"/>
+<span class="ml-2">Mobile App</span>
+</label>
+<label class="flex items-center">
+<input class="form-checkbox text-primary" type="checkbox"/>
+<span class="ml-2">SMS</span>
+</label>
+</div>
+</div>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2">Alert Types</label>
+<div class="space-y-2">
+<label class="flex items-center">
+<input checked="" class="form-checkbox text-primary" type="checkbox"/>
+<span class="ml-2">Critical Alerts</span>
+</label>
+<label class="flex items-center">
+<input checked="" class="form-checkbox text-primary" type="checkbox"/>
+<span class="ml-2">Warning Alerts</span>
+</label>
+<label class="flex items-center">
+<input class="form-checkbox text-primary" type="checkbox"/>
+<span class="ml-2">Information Alerts</span>
+</label>
+</div>
+</div>
+<div class="mb-4">
+<label class="block text-gray-700 text-sm font-medium mb-2">Advance Notice</label>
+<select class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+<option value="1">1 day before</option>
+<option value="2">2 days before</option>
+<option value="3">3 days before</option>
+<option value="7">1 week before</option>
+</select>
+</div>
+</form>
+</div>
+<div class="p-4 border-t border-gray-200 flex justify-end">
+<button class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary">Save Settings</button>
+</div>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+        // Sidebar toggle functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const sidebar = document.querySelector('.sidebar');
+            const sidebarToggle = document.querySelector('.sidebar-toggle');
+            const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
+            const mainContent = document.querySelector('.main-content');
+            
+            // Desktop toggle
+            if (sidebarToggle) {
+                sidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                    
+                    // Change the icon based on state
+                    const icon = sidebarToggle.querySelector('i');
+                    if (sidebar.classList.contains('collapsed')) {
+                        icon.classList.remove('fa-chevron-left');
+                        icon.classList.add('fa-chevron-right');
+                    } else {
+                        icon.classList.remove('fa-chevron-right');
+                        icon.classList.add('fa-chevron-left');
+                    }
+                });
+            }
+            
+            // Mobile toggle
+            if (mobileSidebarToggle) {
+                mobileSidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                    // On mobile, we want to push content when sidebar is open
+                    if (window.innerWidth <= 768) {
+                        if (sidebar.classList.contains('collapsed')) {
+                            mainContent.style.marginLeft = '0';
+                        } else {
+                            mainContent.style.marginLeft = '256px';
+                        }
+                    }
+                });
+            }
+            
+            // Initialize Chart.js
+            const ctx = document.getElementById('machineStatusChart').getContext('2d');
+            const machineStatusChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Operational', 'Needs Maintenance', 'Critical'],
+                    datasets: [{
+                        data: [18, 4, 2],
+                        backgroundColor: [
+                            '#10b981',
+                            '#f59e0b',
+                            '#ef4444'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 20
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Modal functionality
+            const addMaintenanceModal = document.getElementById('addMaintenanceModal');
+            const cancelMaintenance = document.getElementById('cancelMaintenance');
+            const notificationModal = document.getElementById('notificationModal');
+            const closeNotificationModal = document.getElementById('closeNotificationModal');
+            
+            if (cancelMaintenance) {
+                cancelMaintenance.addEventListener('click', function() {
+                    addMaintenanceModal.classList.add('hidden');
+                });
+            }
+            
+            if (closeNotificationModal) {
+                closeNotificationModal.addEventListener('click', function() {
+                    notificationModal.classList.add('hidden');
+                });
+            }
+            
+            // Schedule type toggle
+            const scheduleType = document.getElementById('schedule');
+            const dateField = document.getElementById('dateField');
+            const runtimeField = document.getElementById('runtimeField');
+            
+            if (scheduleType) {
+                scheduleType.addEventListener('change', function() {
+                    if (this.value === 'runtime') {
+                        dateField.classList.add('hidden');
+                        runtimeField.classList.remove('hidden');
+                    } else {
+                        dateField.classList.remove('hidden');
+                        runtimeField.classList.add('hidden');
+                    }
+                });
+            }
+            
+            // Logout function
+            window.logout = function() {
+            window.location.href = 'index.html';
+            };
+
+        });
+    </script>
+<script>
+const statCards = document.querySelectorAll('.stat-card');
+const detailsModal = document.getElementById('detailsModal');
+const closeDetailsModal = document.getElementById('closeDetailsModal');
+const detailsTitle = document.getElementById('detailsTitle');
+const detailsContent = document.getElementById('detailsContent');
+
+const machineData = {
+    total: {
+        title: 'Total Machines',
+        details: [
+            '#1 - Injection Molder',
+            '#2 - CNC Router',
+            '#3 - Packaging Machine',
+            '#4 - Hydraulic Press',
+            '#5 - Furnace',
+            '#6 - Laser Cutter'
+        ]
+    },
+    operational: {
+        title: 'Operational Machines',
+        details: [
+            '#1 - Injection Molder',
+            '#3 - Packaging Machine',
+            '#6 - Laser Cutter'
+        ]
+    },
+    needs: {
+        title: 'Machines Needing Maintenance',
+        details: [
+            '#8 - CNC Router',
+            '#14 - Conveyor System'
+        ]
+    },
+    critical: {
+        title: 'Critical Machines',
+        details: [
+            '#12 - Hydraulic Press',
+            '#20 - Furnace'
+        ]
+    }
+};
+
+statCards.forEach(card => {
+    card.addEventListener('click', () => {
+        const type = card.getAttribute('data-type');
+        detailsTitle.textContent = machineData[type].title;
+        detailsContent.innerHTML = `
+            <ul class="list-disc pl-5 space-y-1">
+                ${machineData[type].details.map(m => `<li>${m}</li>`).join('')}
+            </ul>
+        `;
+        detailsModal.classList.remove('hidden');
+    });
+});
+
+closeDetailsModal.addEventListener('click', () => {
+    detailsModal.classList.add('hidden');
+});
+</script>
+<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden" id="detailsModal">
+<div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+<div class="p-4 border-b border-gray-200 flex justify-between items-center">
+<h3 class="text-lg font-semibold" id="detailsTitle">Details</h3>
+<button class="text-gray-500 hover:text-gray-700" id="closeDetailsModal">
+<i class="fas fa-times"></i>
+</button>
+</div>
+<div class="p-4" id="detailsContent">
+<!-- Dynamic content will go here -->
+</div>
+</div>
+</div>
+
+<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden" id="detailsModal">
+<div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+<div class="p-4 border-b border-gray-200 flex justify-between items-center">
+<h3 class="text-lg font-semibold" id="detailsTitle">Details</h3>
+<button class="text-gray-500 hover:text-gray-700" id="closeDetailsModal">
+<i class="fas fa-times"></i>
+</button>
+</div>
+<div class="p-4" id="detailsContent">
+</div>
+</div>
+</div>
+
+<!-- Maintenance Details Modal -->
+<div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden" id="maintenanceDetailsModal">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+    <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+      <h3 class="text-lg font-semibold" id="maintenanceDetailsTitle">Maintenance Details</h3>
+      <button class="text-gray-500 hover:text-gray-700" id="closeMaintenanceDetails">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="p-4" id="maintenanceDetailsContent">
+      <!-- Dynamic content will go here -->
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const statCards = document.querySelectorAll('.stat-card');
+    const detailsModal = document.getElementById('detailsModal');
+    const closeDetailsModal = document.getElementById('closeDetailsModal');
+    const detailsTitle = document.getElementById('detailsTitle');
+    const detailsContent = document.getElementById('detailsContent');
+
+    const machineData = {
+        total: {
+            title: 'Total Machines',
+            details: [
+                '#1 - Injection Molder',
+                '#2 - CNC Router',
+                '#3 - Packaging Machine',
+                '#4 - Hydraulic Press',
+                '#5 - Furnace',
+                '#6 - Laser Cutter',
+                '#7 - Conveyor Belt',
+                '#8 - Milling Machine',
+                '#9 - Welding Robot',
+                '#10 - 3D Printer',
+                
+            ]
+        },
+        operational: {
+            title: 'Operational Machines',
+            details:[
+  '#21 - Mixer',
+  '#8 - Milling Machine',
+  '#18 - Punch Press',
+  '#2 - CNC Router',
+  '#5 - Furnace',
+  '#15 - Extrusion Machine',
+
+]
+        },
+        needs: {
+            title: 'Machines Needing Maintenance',
+            details:[
+  '#22 - Blister Packaging Machine',
+  '#9 - Welding Robot',
+  '#20 - Drilling Machine',
+  '#4 - Hydraulic Press'
+]
+        },
+        critical: {
+            title: 'Critical Machines',
+            details: [
+                '#12 - Hydraulic Press',
+                '#20 - Furnace'
+            ]
+        }
+    };
+
+    statCards.forEach(card => {
+        card.addEventListener('click', () => {
+            const type = card.getAttribute('data-type');
+            detailsTitle.textContent = machineData[type].title;
+            detailsContent.innerHTML = `
+                <ul class="list-disc pl-5 space-y-1">
+                    ${machineData[type].details.map(m => `<li>${m}</li>`).join('')}
+                </ul>
+            `;
+            detailsModal.classList.remove('hidden');
+        });
+    });
+
+    closeDetailsModal.addEventListener('click', () => {
+        detailsModal.classList.add('hidden');
+    });
+});
+<!--added-->
+document.addEventListener('DOMContentLoaded', () => {
+  const urgentAlertsBtn = document.querySelector('.bg-white .text-primary.text-sm.font-medium'); // First "View All" button
+  const calendarBtn = document.querySelectorAll('.bg-white .text-primary.text-sm.font-medium')[1]; // Second button
+
+  const urgentAlertsModal = document.getElementById('urgentAlertsModal');
+  const calendarModal = document.getElementById('calendarModal');
+  const closeUrgentAlerts = document.getElementById('closeUrgentAlerts');
+  const closeCalendar = document.getElementById('closeCalendar');
+
+  // Open modals
+  urgentAlertsBtn.addEventListener('click', () => {
+    urgentAlertsModal.classList.remove('hidden');
+  });
+
+  calendarBtn.addEventListener('click', () => {
+    calendarModal.classList.remove('hidden');
+  });
+
+  // Close modals
+  closeUrgentAlerts.addEventListener('click', () => {
+    urgentAlertsModal.classList.add('hidden');
+  });
+
+  closeCalendar.addEventListener('click', () => {
+    calendarModal.classList.add('hidden');
+  });
+
+  // Click outside to close
+  [urgentAlertsModal, calendarModal].forEach(modal => {
+    modal.addEventListener('click', e => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+  });
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const profileDiv = document.querySelector('header .flex.items-center.space-x-4 .flex.items-center');
+  profileDiv.style.cursor = 'pointer';
+  profileDiv.addEventListener('click', () => {
+    window.location.href = 'Ssettings.html';
+  });
+
+  // Maintenance Details Modal Functionality
+  const maintenanceDetailsButtons = document.querySelectorAll('.maintenance-details');
+  const maintenanceDetailsModal = document.getElementById('maintenanceDetailsModal');
+  const closeMaintenanceDetails = document.getElementById('closeMaintenanceDetails');
+  const maintenanceDetailsTitle = document.getElementById('maintenanceDetailsTitle');
+  const maintenanceDetailsContent = document.getElementById('maintenanceDetailsContent');
+
+  maintenanceDetailsButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      const machine = button.getAttribute('data-machine');
+      const type = button.getAttribute('data-type');
+      const date = button.getAttribute('data-date');
+      const status = button.getAttribute('data-status');
+      const technician = button.getAttribute('data-technician');
+      const duration = button.getAttribute('data-duration');
+      const tasks = button.getAttribute('data-tasks');
+      const notes = button.getAttribute('data-notes');
+
+      maintenanceDetailsTitle.textContent = `Maintenance Details: ${machine}`;
+      
+      maintenanceDetailsContent.innerHTML = `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <p class="text-sm font-medium text-gray-500">Machine</p>
+              <p class="font-medium">${machine}</p>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-500">Type</p>
+              <p class="font-medium">${type}</p>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-500">Date</p>
+              <p class="font-medium">${date}</p>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-500">Status</p>
+              <p class="font-medium">${status}</p>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-500">Technician</p>
+              <p class="font-medium">${technician}</p>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-500">Duration</p>
+              <p class="font-medium">${duration}</p>
+            </div>
+          </div>
+          
+          <div>
+            <p class="text-sm font-medium text-gray-500">Tasks</p>
+            <ul class="list-disc pl-5 space-y-1 mt-1">
+              ${tasks.split(', ').map(task => `<li>${task}</li>`).join('')}
+            </ul>
+          </div>
+          
+          <div>
+            <p class="text-sm font-medium text-gray-500">Notes</p>
+            <p class="mt-1">${notes}</p>
+          </div>
+          
+          <div class="flex justify-end space-x-2 mt-4">
+            <button class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300">Reschedule</button>
+            <button class="px-4 py-2 bg-primary text-white rounded-md hover:bg-secondary">Confirm</button>
+          </div>
+        </div>
+      `;
+      
+      maintenanceDetailsModal.classList.remove('hidden');
+    });
+  });
+
+  closeMaintenanceDetails.addEventListener('click', () => {
+    maintenanceDetailsModal.classList.add('hidden');
+  });
+
+  // Close modal when clicking outside
+  maintenanceDetailsModal.addEventListener('click', (e) => {
+    if (e.target === maintenanceDetailsModal) {
+      maintenanceDetailsModal.classList.add('hidden');
+    }
+  });
+});
+
+</script>
+<!-- Urgent Alerts Modal -->
+<div id="urgentAlertsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+    <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+      <h3 class="text-lg font-semibold">All Urgent Alerts</h3>
+      <button id="closeUrgentAlerts" class="text-gray-500 hover:text-gray-700"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-4 space-y-3">
+      <div class="p-3 border-l-4 border-danger bg-red-50">
+        <p class="font-medium">Machine #12 - Hydraulic Press</p>
+        <p class="text-sm text-gray-600">Vibration levels exceeded threshold.</p>
+      </div>
+      <div class="p-3 border-l-4 border-warning bg-yellow-50">
+        <p class="font-medium">Machine #8 - CNC Router</p>
+        <p class="text-sm text-gray-600">Preventive maintenance overdue by 3 days.</p>
+      </div>
+      <div class="p-3 border-l-4 border-danger bg-red-50">
+        <p class="font-medium">Machine #4 - Furnace</p>
+        <p class="text-sm text-gray-600">Temperature spike detected.</p>
+      </div>
+      <div class="p-3 border-l-4 border-warning bg-yellow-50">
+        <p class="font-medium">Machine #15 - Conveyor</p>
+        <p class="text-sm text-gray-600">Lubrication needed within 24h.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Calendar Modal -->
+<div id="calendarModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+    <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+      <h3 class="text-lg font-semibold">Maintenance Calendar</h3>
+      <button id="closeCalendar" class="text-gray-500 hover:text-gray-700"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="p-4">
+      <p class="mb-4 text-gray-700">Here is the upcoming maintenance schedule:</p>
+      <iframe src="https://calendar.google.com/calendar/embed?mode=MONTH" class="w-full h-96 border-0"></iframe>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

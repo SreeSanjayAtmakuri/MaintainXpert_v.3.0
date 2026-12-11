@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Work Orders Management - Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="common.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#1e40af',
+                        accent: '#3b82f6',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        success: '#10b981',
+                        dark: '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+        .sidebar.collapsed {
+            width: 80px;
+            overflow: hidden;
+        }
+        .sidebar.collapsed .sidebar-text,
+        .sidebar.collapsed .logo-text,
+        .sidebar.collapsed .user-name,
+        .sidebar.collapsed .user-role,
+        .sidebar.collapsed .menu-title,
+        .sidebar.collapsed .notification-badge {
+            display: none !important;
+        }
+        .main-content {
+            transition: all 0.3s ease;
+            margin-left: 256px;
+        }
+        
+        /* Dark theme styles */
+        .dark {
+            color-scheme: dark;
+        }
+        .dark body {
+            background-color: #1f2937;
+            color: #f3f4f6;
+        }
+        .dark .bg-white {
+            background-color: #111827;
+        }
+        .dark .bg-gray-50 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-100 {
+            background-color: #1f2937;
+        }
+        .dark .bg-gray-200 {
+            background-color: #374151;
+        }
+        .dark .text-gray-500 {
+            color: #9ca3af;
+        }
+        .dark .text-gray-600 {
+            color: #d1d5db;
+        }
+        .dark .text-gray-700 {
+            color: #e5e7eb;
+        }
+        .dark .text-gray-800 {
+            color: #f3f4f6;
+        }
+        .dark .border-gray-200 {
+            border-color: #374151;
+        }
+        .dark .border-gray-300 {
+            border-color: #4b5563;
+        }
+        .dark .hover\:bg-gray-100:hover {
+            background-color: #374151;
+        }
+        .dark .shadow {
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+        }
+        .dark .shadow-sm {
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+        .sidebar.collapsed ~ .main-content {
+            margin-left: 80px;
+        }
+        @media (max-width: 768px) {
+            .sidebar.collapsed ~ .main-content {
+                margin-left: 0;
+            }
+        }
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 20px;
+            height: 20px;
+            background-color: #ef4444;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        .sidebar {
+            transition: all 0.3s ease;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                z-index: 1000;
+                height: 100vh;
+            }
+            .sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+            .main-content {
+                margin-left: 0 !important;
+            }
+        }
+        .priority-high {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border-left: 3px solid #ef4444;
+        }
+        .priority-medium {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+            border-left: 3px solid #f59e0b;
+        }
+        .priority-low {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+            border-left: 3px solid #10b981;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        .status-pending {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: #f59e0b;
+        }
+        .status-in-progress {
+            background-color: rgba(59, 130, 246, 0.1);
+            color: #3b82f6;
+        }
+        .status-completed {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+        }
+        .status-cancelled {
+            background-color: rgba(156, 163, 175, 0.1);
+            color: #6b7280;
+        }
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .modal-container {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <div class="sidebar bg-white w-64 border-r border-gray-200 flex flex-col">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <div class="flex items-center">
+                    <i class="fas fa-cogs text-primary text-xl"></i>
+                    <h1 class="text-xl font-bold text-primary ml-2 sidebar-text logo-text">MaintainXpert</h1>
+                </div>
+                <button class="text-gray-500 hover:text-gray-700 sidebar-toggle hidden md:block" id="sidebarToggle">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto">
+                <nav class="p-4">
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Main Menu</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="manager.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tachometer-alt mr-3"></i>
+                                    <span class="sidebar-text">Dashboard</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msupervisiors.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-user-tie mr-3"></i>
+                                    <span class="sidebar-text">Supervisors</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mmaintanence.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-tools mr-3"></i>
+                                    <span class="sidebar-text">Maintenance</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mnotifications.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg relative">
+                                    <i class="fas fa-bell mr-3"></i>
+                                    <span class="sidebar-text">Notifications</span>
+                                    <span class="notification-badge">5</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Mreports.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-bar mr-3"></i>
+                                    <span class="sidebar-text">Reports</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Management</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="Mworkorders.html" class="flex items-center p-2 text-primary bg-blue-50 rounded-lg">
+                                    <i class="fas fa-clipboard-list mr-3"></i>
+                                    <span class="sidebar-text">Work Orders</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Minventory.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-boxes mr-3"></i>
+                                    <span class="sidebar-text">Inventory</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Manalytics.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-chart-line mr-3"></i>
+                                    <span class="sidebar-text">Analytics</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xs uppercase text-gray-500 font-semibold mb-2">Administration</p>
+                        <ul>
+                            <li class="mb-1">
+                                <a href="#users" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-users-cog mr-3"></i>
+                                    <span class="sidebar-text">User Management</span>
+                                </a>
+                            </li>
+                            <li class="mb-1">
+                                <a href="Msettings.html" class="flex items-center p-2 text-gray-700 hover:bg-gray-100 rounded-lg">
+                                    <i class="fas fa-cog mr-3"></i>
+                                    <span class="sidebar-text">Settings</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center justify-between w-full">
+                    <!-- Profile Info -->
+                    <div class="flex items-center space-x-2 cursor-pointer" onclick="window.location.href='Msettings.html'">
+                        <img src="pop.jpeg" alt="User" class="w-8 h-8 rounded-full">
+                        <div class="leading-tight">
+                            <p class="text-sm font-medium user-name">Pruthvi Chevuri</p>
+                            <p class="text-xs text-gray-500 user-role">Maintenance Manager</p>
+                        </div>
+                    </div>
+                    <!-- Logout Icon -->
+                    <button onclick="logout()" title="Logout" class="sidebar-text">
+                        <i class="fas fa-sign-out-alt text-gray-500 hover:text-red-600 text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 overflow-auto main-content">
+            <!-- Header -->
+            <header class="bg-white shadow-sm p-4 flex justify-between items-center">
+                <button class="text-gray-600 md:hidden" id="mobileSidebarToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h2 class="text-lg font-semibold text-gray-800">Work Orders</h2>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <button class="text-gray-600 hover:text-gray-800" id="notificationButton">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge">5</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center cursor-pointer" onclick="window.location.href='Msettings.html'">
+                        <img src="pop.jpeg" alt="User" class="w-8 h-8 rounded-full mr-2">
+                        <span class="hidden md:inline">Pruthvi Chevuri</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Work Orders Content -->
+            <main class="p-4">
+                <!-- Filters and Actions -->
+                <div class="bg-white p-4 rounded-lg shadow mb-6">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
+                        <h3 class="text-lg font-semibold mb-2 md:mb-0">Work Orders</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="createWorkOrderBtn" class="bg-primary hover:bg-secondary text-white px-4 py-2 rounded-lg flex items-center">
+                                <i class="fas fa-plus mr-2"></i> Create Work Order
+                            </button>
+                            <div class="dropdown relative inline-block">
+                                <button id="exportBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg flex items-center">
+                                    <i class="fas fa-download mr-2"></i> Export
+                                </button>
+                                <div id="exportDropdown" class="dropdown-menu hidden absolute right-0 mt-2 bg-white shadow-lg rounded-lg overflow-hidden z-10 w-40">
+                                    <a href="#" id="exportPDF" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="far fa-file-pdf mr-2 text-red-500"></i> Export as PDF
+                                    </a>
+                                    <a href="#" id="exportExcel" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="far fa-file-excel mr-2 text-green-500"></i> Export as Excel
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                        <div>
+                            <label for="statusFilter" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                            <select id="statusFilter" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="all">All Statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="in-progress">In Progress</option>
+                                <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="priorityFilter" class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                            <select id="priorityFilter" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="all">All Priorities</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="machineFilter" class="block text-sm font-medium text-gray-700 mb-1">Machine Type</label>
+                            <select id="machineFilter" class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="all">All Machines</option>
+                                <option value="Conveyor">Conveyor</option>
+                                <option value="Packaging">Packaging</option>
+                                <option value="Assembly">Assembly</option>
+                                <option value="Hydraulic Press">Hydraulic Press</option>
+                                <option value="CNC Machine">CNC Machine</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="searchInput" class="block text-sm font-medium text-gray-700 mb-1">Search</label>
+                            <div class="relative">
+                                <input type="text" id="searchInput" placeholder="Search work orders..." class="w-full border border-gray-300 rounded-md pl-10 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fas fa-search text-gray-400"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Work Orders Table -->
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Work Order ID</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Machine Name</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Task Description</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="workOrdersTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- Work orders will be populated here by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+                        <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                            <div>
+                                <p class="text-sm text-gray-700">
+                                    Showing <span id="startItem">1</span> to <span id="endItem">10</span> of <span id="totalItems">0</span> work orders
+                                </p>
+                            </div>
+                            <div>
+                                <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                                    <button id="prevPageBtn" class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                                        <span class="sr-only">Previous</span>
+                                        <i class="fas fa-chevron-left"></i>
+                                    </button>
+                                    <div id="paginationNumbers" class="flex">
+                                        <!-- Pagination numbers will be added here -->
+                                    </div>
+                                    <button id="nextPageBtn" class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                                        <span class="sr-only">Next</span>
+                                        <i class="fas fa-chevron-right"></i>
+                                    </button>
+                                </nav>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Create Work Order Modal -->
+    <div id="createWorkOrderModal" class="modal fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="modal-container bg-white w-full max-w-md mx-auto rounded-lg shadow-lg overflow-y-auto">
+            <div class="modal-content p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold">Create New Work Order</h3>
+                    <button class="modal-close text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <form id="createWorkOrderForm">
+                    <div class="mb-4">
+                        <label for="machineName" class="block text-sm font-medium text-gray-700 mb-1">Machine Name</label>
+                        <select id="machineName" name="machineName" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="">Select Machine</option>
+                            <option value="Conveyor Belt A1">Conveyor Belt A1</option>
+                            <option value="Packaging Unit B2">Packaging Unit B2</option>
+                            <option value="Assembly Line C3">Assembly Line C3</option>
+                            <option value="Hydraulic Press D4">Hydraulic Press D4</option>
+                            <option value="CNC Machine E5">CNC Machine E5</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label for="taskDescription" class="block text-sm font-medium text-gray-700 mb-1">Task Description</label>
+                        <textarea id="taskDescription" name="taskDescription" rows="3" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label for="assignedTo" class="block text-sm font-medium text-gray-700 mb-1">Assigned To</label>
+                        <select id="assignedTo" name="assignedTo" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="">Select Technician</option>
+                            <option value="John Smith">John Smith</option>
+                            <option value="Maria Garcia">Maria Garcia</option>
+                            <option value="David Johnson">David Johnson</option>
+                            <option value="Sarah Williams">Sarah Williams</option>
+                            <option value="Michael Brown">Michael Brown</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="priority" class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                            <select id="priority" name="priority" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="">Select Priority</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="dueDate" class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                            <input type="date" id="dueDate" name="dueDate" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                    </div>
+                    <div class="flex justify-end space-x-2 mt-6">
+                        <button type="button" class="modal-close px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">Cancel</button>
+                        <button type="submit" class="px-4 py-2 bg-primary hover:bg-secondary text-white rounded-md">Create Work Order</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Work Order Modal -->
+    <div id="editWorkOrderModal" class="modal fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="modal-container bg-white w-full max-w-md mx-auto rounded-lg shadow-lg overflow-y-auto">
+            <div class="modal-content p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold">Edit Work Order</h3>
+                    <button class="modal-close text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <form id="editWorkOrderForm">
+                    <input type="hidden" id="editWorkOrderId">
+                    <div class="mb-4">
+                        <label for="editMachineName" class="block text-sm font-medium text-gray-700 mb-1">Machine Name</label>
+                        <select id="editMachineName" name="editMachineName" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="">Select Machine</option>
+                            <option value="Conveyor Belt A1">Conveyor Belt A1</option>
+                            <option value="Packaging Unit B2">Packaging Unit B2</option>
+                            <option value="Assembly Line C3">Assembly Line C3</option>
+                            <option value="Hydraulic Press D4">Hydraulic Press D4</option>
+                            <option value="CNC Machine E5">CNC Machine E5</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label for="editTaskDescription" class="block text-sm font-medium text-gray-700 mb-1">Task Description</label>
+                        <textarea id="editTaskDescription" name="editTaskDescription" rows="3" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label for="editAssignedTo" class="block text-sm font-medium text-gray-700 mb-1">Assigned To</label>
+                        <select id="editAssignedTo" name="editAssignedTo" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="">Select Technician</option>
+                            <option value="John Smith">John Smith</option>
+                            <option value="Maria Garcia">Maria Garcia</option>
+                            <option value="David Johnson">David Johnson</option>
+                            <option value="Sarah Williams">Sarah Williams</option>
+                            <option value="Michael Brown">Michael Brown</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="editPriority" class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                            <select id="editPriority" name="editPriority" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="">Select Priority</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="editDueDate" class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                            <input type="date" id="editDueDate" name="editDueDate" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label for="editStatus" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <select id="editStatus" name="editStatus" required class="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="">Select Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="flex justify-end space-x-2 mt-6">
+                        <button type="button" class="modal-close px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">Cancel</button>
+                        <button type="submit" class="px-4 py-2 bg-primary hover:bg-secondary text-white rounded-md">Update Work Order</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmationModal" class="modal fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="modal-container bg-white w-full max-w-md mx-auto rounded-lg shadow-lg overflow-y-auto">
+            <div class="modal-content p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold" id="confirmationTitle">Confirmation</h3>
+                    <button class="modal-close text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <p id="confirmationMessage" class="mb-6">Are you sure you want to perform this action?</p>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" class="modal-close px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">Cancel</button>
+                    <button type="button" id="confirmActionBtn" class="px-4 py-2 bg-primary hover:bg-secondary text-white rounded-md">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sample work orders data
+        let workOrders = [
+            {
+                id: 'WO-2023-001',
+                machineName: 'Conveyor Belt A1',
+                taskDescription: 'Replace worn belt and lubricate rollers',
+                assignedTo: 'John Smith',
+                status: 'pending',
+                priority: 'high',
+                dueDate: '2023-11-15'
+            },
+            {
+                id: 'WO-2023-002',
+                machineName: 'Packaging Unit B2',
+                taskDescription: 'Calibrate sensors and replace damaged seals',
+                assignedTo: 'Maria Garcia',
+                status: 'in-progress',
+                priority: 'medium',
+                dueDate: '2023-11-18'
+            },
+            {
+                id: 'WO-2023-003',
+                machineName: 'Assembly Line C3',
+                taskDescription: 'Inspect electrical connections and replace faulty components',
+                assignedTo: 'David Johnson',
+                status: 'completed',
+                priority: 'low',
+                dueDate: '2023-11-10'
+            },
+            {
+                id: 'WO-2023-004',
+                machineName: 'Hydraulic Press D4',
+                taskDescription: 'Check hydraulic fluid levels and pressure settings',
+                assignedTo: 'Sarah Williams',
+                status: 'pending',
+                priority: 'high',
+                dueDate: '2023-11-20'
+            },
+            {
+                id: 'WO-2023-005',
+                machineName: 'CNC Machine E5',
+                taskDescription: 'Replace cutting tools and calibrate positioning system',
+                assignedTo: 'Michael Brown',
+                status: 'in-progress',
+                priority: 'medium',
+                dueDate: '2023-11-22'
+            },
+            {
+                id: 'WO-2023-006',
+                machineName: 'Conveyor Belt A1',
+                taskDescription: 'Quarterly maintenance check and cleaning',
+                assignedTo: 'John Smith',
+                status: 'pending',
+                priority: 'low',
+                dueDate: '2023-11-25'
+            },
+            {
+                id: 'WO-2023-007',
+                machineName: 'Packaging Unit B2',
+                taskDescription: 'Replace worn gears and lubricate moving parts',
+                assignedTo: 'Maria Garcia',
+                status: 'cancelled',
+                priority: 'medium',
+                dueDate: '2023-11-12'
+            },
+            {
+                id: 'WO-2023-008',
+                machineName: 'Assembly Line C3',
+                taskDescription: 'Update control software and test operation',
+                assignedTo: 'David Johnson',
+                status: 'completed',
+                priority: 'high',
+                dueDate: '2023-11-08'
+            },
+            {
+                id: 'WO-2023-009',
+                machineName: 'Hydraulic Press D4',
+                taskDescription: 'Replace seals and check for leaks',
+                assignedTo: 'Sarah Williams',
+                status: 'in-progress',
+                priority: 'low',
+                dueDate: '2023-11-28'
+            },
+            {
+                id: 'WO-2023-010',
+                machineName: 'CNC Machine E5',
+                taskDescription: 'Lubricate guide rails and check alignment',
+                assignedTo: 'Michael Brown',
+                status: 'pending',
+                priority: 'medium',
+                dueDate: '2023-11-30'
+            },
+            {
+                id: 'WO-2023-011',
+                machineName: 'Conveyor Belt A1',
+                taskDescription: 'Emergency repair of broken drive shaft',
+                assignedTo: 'John Smith',
+                status: 'completed',
+                priority: 'high',
+                dueDate: '2023-11-05'
+            },
+            {
+                id: 'WO-2023-012',
+                machineName: 'Packaging Unit B2',
+                taskDescription: 'Inspect and replace damaged conveyor belt',
+                assignedTo: 'Maria Garcia',
+                status: 'pending',
+                priority: 'medium',
+                dueDate: '2023-12-02'
+            }
+        ];
+
+        // Load work orders from localStorage if available
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize sidebar toggle functionality
+            const sidebarToggle = document.getElementById('sidebarToggle');
+            const mobileSidebarToggle = document.getElementById('mobileSidebarToggle');
+            const sidebar = document.querySelector('.sidebar');
+
+            if (sidebarToggle) {
+                sidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                    const icon = sidebarToggle.querySelector('i');
+                    if (sidebar.classList.contains('collapsed')) {
+                        icon.classList.remove('fa-chevron-left');
+                        icon.classList.add('fa-chevron-right');
+                    } else {
+                        icon.classList.remove('fa-chevron-right');
+                        icon.classList.add('fa-chevron-left');
+                    }
+                });
+            }
+
+            if (mobileSidebarToggle) {
+                mobileSidebarToggle.addEventListener('click', function() {
+                    sidebar.classList.toggle('collapsed');
+                });
+            }
+
+            // Load work orders from localStorage
+            const savedWorkOrders = localStorage.getItem('workOrders');
+            if (savedWorkOrders) {
+                workOrders = JSON.parse(savedWorkOrders);
+            } else {
+                // Save initial work orders to localStorage
+                localStorage.setItem('workOrders', JSON.stringify(workOrders));
+            }
+
+            // Initialize pagination
+            initPagination();
+
+            // Initialize filters
+            initFilters();
+
+            // Initialize export dropdown
+            initExportDropdown();
+
+            // Initialize modals
+            initModals();
+
+            // Initialize forms
+            initForms();
+        });
+
+        // Pagination variables
+        let currentPage = 1;
+        const itemsPerPage = 10;
+        let filteredWorkOrders = [];
+
+        // Initialize pagination
+        function initPagination() {
+            filteredWorkOrders = [...workOrders];
+            renderWorkOrders();
+            updatePagination();
+
+            // Add event listeners for pagination buttons
+            document.getElementById('prevPageBtn').addEventListener('click', function() {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderWorkOrders();
+                    updatePagination();
+                }
+            });
+
+            document.getElementById('nextPageBtn').addEventListener('click', function() {
+                const totalPages = Math.ceil(filteredWorkOrders.length / itemsPerPage);
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderWorkOrders();
+                    updatePagination();
+                }
+            });
+        }
+
+        // Update pagination UI
+        function updatePagination() {
+            const totalItems = filteredWorkOrders.length;
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            const startItem = (currentPage - 1) * itemsPerPage + 1;
+            const endItem = Math.min(startItem + itemsPerPage - 1, totalItems);
+
+            document.getElementById('startItem').textContent = totalItems > 0 ? startItem : 0;
+            document.getElementById('endItem').textContent = endItem;
+            document.getElementById('totalItems').textContent = totalItems;
+
+            // Update pagination numbers
+            const paginationNumbers = document.getElementById('paginationNumbers');
+            paginationNumbers.innerHTML = '';
+
+            // Determine range of page numbers to show
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            
+            // Adjust if we're near the end
+            if (endPage - startPage < 4 && startPage > 1) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            // Add page numbers
+            for (let i = startPage; i <= endPage; i++) {
+                const pageBtn = document.createElement('button');
+                pageBtn.className = `relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium ${i === currentPage ? 'text-primary bg-blue-50 z-10' : 'text-gray-500 hover:bg-gray-50'}`;
+                pageBtn.textContent = i;
+                pageBtn.addEventListener('click', function() {
+                    currentPage = i;
+                    renderWorkOrders();
+                    updatePagination();
+                });
+                paginationNumbers.appendChild(pageBtn);
+            }
+
+            // Disable/enable prev/next buttons
+            document.getElementById('prevPageBtn').disabled = currentPage === 1;
+            document.getElementById('prevPageBtn').classList.toggle('opacity-50', currentPage === 1);
+            document.getElementById('nextPageBtn').disabled = currentPage === totalPages;
+            document.getElementById('nextPageBtn').classList.toggle('opacity-50', currentPage === totalPages);
+        }
+
+        // Render work orders table
+        function renderWorkOrders() {
+            const tableBody = document.getElementById('workOrdersTableBody');
+            tableBody.innerHTML = '';
+
+            // Calculate start and end indices for current page
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, filteredWorkOrders.length);
+
+            // If no work orders to display
+            if (filteredWorkOrders.length === 0) {
+                const emptyRow = document.createElement('tr');
+                emptyRow.innerHTML = `
+                    <td colspan="8" class="px-6 py-4 text-center text-gray-500">
+                        No work orders found. Try adjusting your filters or create a new work order.
+                    </td>
+                `;
+                tableBody.appendChild(emptyRow);
+                return;
+            }
+
+            // Create table rows for current page
+            for (let i = startIndex; i < endIndex; i++) {
+                const order = filteredWorkOrders[i];
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+
+                // Format status display
+                let statusClass = '';
+                let statusText = '';
+                switch (order.status) {
+                    case 'pending':
+                        statusClass = 'status-pending';
+                        statusText = 'Pending';
+                        break;
+                    case 'in-progress':
+                        statusClass = 'status-in-progress';
+                        statusText = 'In Progress';
+                        break;
+                    case 'completed':
+                        statusClass = 'status-completed';
+                        statusText = 'Completed';
+                        break;
+                    case 'cancelled':
+                        statusClass = 'status-cancelled';
+                        statusText = 'Cancelled';
+                        break;
+                }
+
+                // Format priority display
+                let priorityClass = '';
+                let priorityText = '';
+                switch (order.priority) {
+                    case 'high':
+                        priorityClass = 'priority-high';
+                        priorityText = 'High';
+                        break;
+                    case 'medium':
+                        priorityClass = 'priority-medium';
+                        priorityText = 'Medium';
+                        break;
+                    case 'low':
+                        priorityClass = 'priority-low';
+                        priorityText = 'Low';
+                        break;
+                }
+
+                // Format date display
+                const dueDate = new Date(order.dueDate);
+                const formattedDate = dueDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${order.id}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${order.machineName}</td>
+                    <td class="px-6 py-4 text-sm text-gray-500">${order.taskDescription}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${order.assignedTo}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <span class="status-pill ${statusClass}">${statusText}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <span class="px-2 py-1 ${priorityClass}">${priorityText}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formattedDate}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <div class="flex space-x-2">
+                            <button class="text-primary hover:text-secondary" onclick="editWorkOrder('${order.id}')">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            ${order.status !== 'completed' ? `
+                                <button class="text-success hover:text-green-700" onclick="completeWorkOrder('${order.id}')">
+                                    <i class="fas fa-check"></i> Complete
+                                </button>
+                            ` : ''}
+                            ${order.status !== 'cancelled' && order.status !== 'completed' ? `
+                                <button class="text-danger hover:text-red-700" onclick="cancelWorkOrder('${order.id}')">
+                                    <i class="fas fa-times"></i> Cancel
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                `;
+
+                tableBody.appendChild(row);
+            }
+        }
+
+        // Initialize filters
+        function initFilters() {
+            const statusFilter = document.getElementById('statusFilter');
+            const priorityFilter = document.getElementById('priorityFilter');
+            const machineFilter = document.getElementById('machineFilter');
+            const searchInput = document.getElementById('searchInput');
+
+            // Add event listeners for filters
+            statusFilter.addEventListener('change', applyFilters);
+            priorityFilter.addEventListener('change', applyFilters);
+            machineFilter.addEventListener('change', applyFilters);
+            searchInput.addEventListener('input', applyFilters);
+        }
+
+        // Apply filters to work orders
+        function applyFilters() {
+            const statusFilter = document.getElementById('statusFilter').value;
+            const priorityFilter = document.getElementById('priorityFilter').value;
+            const machineFilter = document.getElementById('machineFilter').value;
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+
+            // Reset to first page when filters change
+            currentPage = 1;
+
+            // Apply filters
+            filteredWorkOrders = workOrders.filter(order => {
+                // Status filter
+                if (statusFilter !== 'all' && order.status !== statusFilter) {
+                    return false;
+                }
+
+                // Priority filter
+                if (priorityFilter !== 'all' && order.priority !== priorityFilter) {
+                    return false;
+                }
+
+                // Machine filter
+                if (machineFilter !== 'all') {
+                    const machineType = order.machineName.split(' ')[0]; // Extract machine type (e.g., 'Conveyor' from 'Conveyor Belt A1')
+                    if (!order.machineName.includes(machineFilter)) {
+                        return false;
+                    }
+                }
+
+                // Search term
+                if (searchTerm) {
+                    return (
+                        order.id.toLowerCase().includes(searchTerm) ||
+                        order.machineName.toLowerCase().includes(searchTerm) ||
+                        order.taskDescription.toLowerCase().includes(searchTerm) ||
+                        order.assignedTo.toLowerCase().includes(searchTerm)
+                    );
+                }
+
+                return true;
+            });
+
+            renderWorkOrders();
+            updatePagination();
+        }
+
+        // Initialize export dropdown
+        function initExportDropdown() {
+            const exportBtn = document.getElementById('exportBtn');
+            const exportDropdown = document.getElementById('exportDropdown');
+            const exportPDF = document.getElementById('exportPDF');
+            const exportExcel = document.getElementById('exportExcel');
+
+            // Toggle export dropdown
+            exportBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                exportDropdown.classList.toggle('hidden');
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', function() {
+                exportDropdown.classList.add('hidden');
+            });
+
+            // Prevent dropdown from closing when clicking inside it
+            exportDropdown.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+
+            // Export to PDF
+            exportPDF.addEventListener('click', function() {
+                exportToPDF();
+                exportDropdown.classList.add('hidden');
+            });
+
+            // Export to Excel
+            exportExcel.addEventListener('click', function() {
+                exportToExcel();
+                exportDropdown.classList.add('hidden');
+            });
+        }
+
+        // Export to PDF function
+        function exportToPDF() {
+            // Check if jsPDF is loaded
+            if (typeof jspdf === 'undefined') {
+                alert('PDF export library not loaded. Please try again later.');
+                return;
+            }
+
+            const { jsPDF } = jspdf;
+            const doc = new jsPDF();
+            
+            // Add title
+            doc.setFontSize(18);
+            doc.text('Work Orders Report', 14, 22);
+            
+            // Add date
+            doc.setFontSize(11);
+            doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
+            
+            // Table headers
+            const headers = ['ID', 'Machine', 'Task', 'Assigned To', 'Status', 'Priority', 'Due Date'];
+            
+            // Table data
+            const data = filteredWorkOrders.map(order => [
+                order.id,
+                order.machineName,
+                order.taskDescription.substring(0, 30) + (order.taskDescription.length > 30 ? '...' : ''),
+                order.assignedTo,
+                order.status.charAt(0).toUpperCase() + order.status.slice(1),
+                order.priority.charAt(0).toUpperCase() + order.priority.slice(1),
+                new Date(order.dueDate).toLocaleDateString()
+            ]);
+            
+            // Create table
+            doc.autoTable({
+                head: [headers],
+                body: data,
+                startY: 40,
+                margin: { top: 40 },
+                styles: { overflow: 'linebreak' },
+                columnStyles: {
+                    0: { cellWidth: 25 },
+                    1: { cellWidth: 30 },
+                    2: { cellWidth: 50 },
+                    3: { cellWidth: 30 },
+                    4: { cellWidth: 20 },
+                    5: { cellWidth: 20 },
+                    6: { cellWidth: 25 }
+                }
+            });
+            
+            // Save PDF
+            doc.save('work_orders_report.pdf');
+        }
+
+        // Export to Excel function
+        function exportToExcel() {
+            // Check if XLSX is loaded
+            if (typeof XLSX === 'undefined') {
+                alert('Excel export library not loaded. Please try again later.');
+                return;
+            }
+
+            // Prepare data for Excel
+            const excelData = filteredWorkOrders.map(order => ({
+                'Work Order ID': order.id,
+                'Machine Name': order.machineName,
+                'Task Description': order.taskDescription,
+                'Assigned To': order.assignedTo,
+                'Status': order.status.charAt(0).toUpperCase() + order.status.slice(1),
+                'Priority': order.priority.charAt(0).toUpperCase() + order.priority.slice(1),
+                'Due Date': new Date(order.dueDate).toLocaleDateString()
+            }));
+            
+            // Create worksheet
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            
+            // Create workbook
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Work Orders');
+            
+            // Generate Excel file and trigger download
+            XLSX.writeFile(workbook, 'work_orders_report.xlsx');
+        }
+
+        // Initialize modals
+        function initModals() {
+            const modals = document.querySelectorAll('.modal');
+            const modalToggles = document.querySelectorAll('[id$="WorkOrderBtn"]');
+            const modalCloses = document.querySelectorAll('.modal-close');
+
+            // Open modal
+            modalToggles.forEach(toggle => {
+                toggle.addEventListener('click', function() {
+                    const modalId = this.id.replace('Btn', 'Modal');
+                    const modal = document.getElementById(modalId);
+                    if (modal) {
+                        modal.classList.remove('hidden');
+                        modal.querySelector('.modal-container').classList.add('scale-100');
+                        modal.querySelector('.modal-container').classList.remove('scale-95');
+                    }
+                });
+            });
+
+            // Close modal
+            modalCloses.forEach(close => {
+                close.addEventListener('click', function() {
+                    const modal = this.closest('.modal');
+                    modal.querySelector('.modal-container').classList.remove('scale-100');
+                    modal.querySelector('.modal-container').classList.add('scale-95');
+                    setTimeout(() => {
+                        modal.classList.add('hidden');
+                    }, 300);
+                });
+            });
+
+            // Close modal when clicking outside
+            modals.forEach(modal => {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === this) {
+                        modal.querySelector('.modal-container').classList.remove('scale-100');
+                        modal.querySelector('.modal-container').classList.add('scale-95');
+                        setTimeout(() => {
+                            modal.classList.add('hidden');
+                        }, 300);
+                    }
+                });
+            });
+        }
+
+        // Initialize forms
+        function initForms() {
+            const createForm = document.getElementById('createWorkOrderForm');
+            const editForm = document.getElementById('editWorkOrderForm');
+
+            // Create work order form submission
+            createForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // Get form values
+                const machineName = document.getElementById('machineName').value;
+                const taskDescription = document.getElementById('taskDescription').value;
+                const assignedTo = document.getElementById('assignedTo').value;
+                const priority = document.getElementById('priority').value;
+                const dueDate = document.getElementById('dueDate').value;
+                
+                // Generate new work order ID
+                const newId = generateWorkOrderId();
+                
+                // Create new work order
+                const newWorkOrder = {
+                    id: newId,
+                    machineName,
+                    taskDescription,
+                    assignedTo,
+                    status: 'pending',
+                    priority,
+                    dueDate
+                };
+                
+                // Add new work order to array
+                workOrders.push(newWorkOrder);
+                
+                // Save to localStorage
+                localStorage.setItem('workOrders', JSON.stringify(workOrders));
+                
+                // Reset form
+                createForm.reset();
+                
+                // Close modal
+                document.getElementById('createWorkOrderModal').classList.add('hidden');
+                
+                // Update table
+                applyFilters();
+                
+                // Show success message
+                alert('Work order created successfully!');
+            });
+
+            // Edit work order form submission
+            editForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // Get form values
+                const id = document.getElementById('editWorkOrderId').value;
+                const machineName = document.getElementById('editMachineName').value;
+                const taskDescription = document.getElementById('editTaskDescription').value;
+                const assignedTo = document.getElementById('editAssignedTo').value;
+                const priority = document.getElementById('editPriority').value;
+                const dueDate = document.getElementById('editDueDate').value;
+                const status = document.getElementById('editStatus').value;
+                
+                // Find work order index
+                const index = workOrders.findIndex(order => order.id === id);
+                
+                if (index !== -1) {
+                    // Update work order
+                    workOrders[index] = {
+                        id,
+                        machineName,
+                        taskDescription,
+                        assignedTo,
+                        status,
+                        priority,
+                        dueDate
+                    };
+                    
+                    // Save to localStorage
+                    localStorage.setItem('workOrders', JSON.stringify(workOrders));
+                    
+                    // Close modal
+                    document.getElementById('editWorkOrderModal').classList.add('hidden');
+                    
+                    // Update table
+                    applyFilters();
+                    
+                    // Show success message
+                    alert('Work order updated successfully!');
+                }
+            });
+        }
+
+        // Generate unique work order ID
+        function generateWorkOrderId() {
+            const year = new Date().getFullYear();
+            const lastOrder = workOrders.reduce((max, order) => {
+                const orderId = order.id;
+                if (orderId.startsWith(`WO-${year}-`)) {
+                    const num = parseInt(orderId.split('-')[2]);
+                    return num > max ? num : max;
+                }
+                return max;
+            }, 0);
+            
+            const newNum = lastOrder + 1;
+            return `WO-${year}-${newNum.toString().padStart(3, '0')}`;
+        }
+
+        // Edit work order
+        function editWorkOrder(id) {
+            const order = workOrders.find(order => order.id === id);
+            
+            if (order) {
+                // Populate form fields
+                document.getElementById('editWorkOrderId').value = order.id;
+                document.getElementById('editMachineName').value = order.machineName;
+                document.getElementById('editTaskDescription').value = order.taskDescription;
+                document.getElementById('editAssignedTo').value = order.assignedTo;
+                document.getElementById('editPriority').value = order.priority;
+                document.getElementById('editDueDate').value = order.dueDate;
+                document.getElementById('editStatus').value = order.status;
+                
+                // Show modal
+                const modal = document.getElementById('editWorkOrderModal');
+                modal.classList.remove('hidden');
+                modal.querySelector('.modal-container').classList.add('scale-100');
+                modal.querySelector('.modal-container').classList.remove('scale-95');
+            }
+        }
+
+        // Complete work order
+        function completeWorkOrder(id) {
+            const order = workOrders.find(order => order.id === id);
+            
+            if (order) {
+                // Show confirmation modal
+                const modal = document.getElementById('confirmationModal');
+                document.getElementById('confirmationTitle').textContent = 'Complete Work Order';
+                document.getElementById('confirmationMessage').textContent = `Are you sure you want to mark work order ${id} as completed?`;
+                
+                // Set confirm action
+                document.getElementById('confirmActionBtn').onclick = function() {
+                    // Update status
+                    order.status = 'completed';
+                    
+                    // Save to localStorage
+                    localStorage.setItem('workOrders', JSON.stringify(workOrders));
+                    
+                    // Close modal
+                    modal.classList.add('hidden');
+                    
+                    // Update table
+                    applyFilters();
+                    
+                    // Show success message
+                    alert('Work order marked as completed!');
+                };
+                
+                // Show modal
+                modal.classList.remove('hidden');
+                modal.querySelector('.modal-container').classList.add('scale-100');
+                modal.querySelector('.modal-container').classList.remove('scale-95');
+            }
+        }
+
+        // Cancel work order
+        function cancelWorkOrder(id) {
+            const order = workOrders.find(order => order.id === id);
+            
+            if (order) {
+                // Show confirmation modal
+                const modal = document.getElementById('confirmationModal');
+                document.getElementById('confirmationTitle').textContent = 'Cancel Work Order';
+                document.getElementById('confirmationMessage').textContent = `Are you sure you want to cancel work order ${id}?`;
+                
+                // Set confirm action
+                document.getElementById('confirmActionBtn').onclick = function() {
+                    // Update status
+                    order.status = 'cancelled';
+                    
+                    // Save to localStorage
+                    localStorage.setItem('workOrders', JSON.stringify(workOrders));
+                    
+                    // Close modal
+                    modal.classList.add('hidden');
+                    
+                    // Update table
+                    applyFilters();
+                    
+                    // Show success message
+                    alert('Work order cancelled!');
+                };
+                
+                // Show modal
+                modal.classList.remove('hidden');
+                modal.querySelector('.modal-container').classList.add('scale-100');
+                modal.querySelector('.modal-container').classList.remove('scale-95');
+            }
+        }
+
+        // Logout function
+        function logout() {
+            // Show confirmation modal
+            const modal = document.getElementById('confirmationModal');
+            document.getElementById('confirmationTitle').textContent = 'Logout';
+            document.getElementById('confirmationMessage').textContent = 'Are you sure you want to logout?';
+            
+            // Set confirm action
+            document.getElementById('confirmActionBtn').onclick = function() {
+                // Redirect to login page
+                window.location.href = 'index.html';
+            };
+            
+            // Show modal
+            modal.classList.remove('hidden');
+            modal.querySelector('.modal-container').classList.add('scale-100');
+            modal.querySelector('.modal-container').classList.remove('scale-95');
+        }
+    </script>
+</body>
+</html>
